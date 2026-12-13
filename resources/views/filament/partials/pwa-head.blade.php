@@ -1,5 +1,5 @@
 {{-- Panel PWA'sı: ana ekrana eklenebilir uygulama ve anlık bildirim. --}}
-<link rel="manifest" href="{{ route('admin.manifest') }}">
+<link rel="manifest" href="{{ url('/admin-manifest.webmanifest') }}">
 <meta name="theme-color" content="#0f2a44">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
