@@ -68,7 +68,10 @@ class Blog extends Model
 
     public function scopeDue(Builder $query): Builder
     {
+        // Birleştirilmiş yazı da taslaktır ama yayın tarihi durur: dışarıda kalmazsa
+        // zamanlanmış yayın onu bir dakika içinde geri yayınlar ve birleştirme boşa gider.
         return $query->where('status', self::STATUS_DRAFT)
+            ->whereNull('merged_into_id')
             ->whereNotNull('publish_at')
             ->where('publish_at', '<=', now());
     }

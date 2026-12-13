@@ -140,7 +140,8 @@ class ApplySeoAuditFixes extends Command
 
     private function published(string $slug): ?Blog
     {
-        return Blog::query()->published()->where('slug', $slug)->first();
+        // Birleştirilmiş yazı yanlışlıkla yeniden yayına çıkmış olabilir: tekrar yazılmasın.
+        return Blog::query()->published()->whereNull('merged_into_id')->where('slug', $slug)->first();
     }
 
     private function step(string $label, callable $action, bool $needed): void

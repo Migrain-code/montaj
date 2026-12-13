@@ -12,6 +12,7 @@ use App\Models\Setting;
 use App\Services\Ai\ArticleGenerator;
 use App\Services\Seo\ContentRegistry;
 use App\Services\Seo\ContentScorer;
+use App\Services\Seo\DuplicateMerger;
 use App\Support\SeoIssue;
 use App\Support\SitemapUrls;
 use App\Support\SlugInspector;
@@ -283,5 +284,29 @@ class SeoAuditFixesTest extends TestCase
         $before = Blog::query()->count();
         $this->artisan('seo:audit-fixes', ['--apply' => true])->assertSuccessful();
         $this->assertSame($before, Blog::query()->count());
+    }
+
+    // ---------- Birleştirme kalıcı olmalı ----------
+
+    public function test_scheduled_publishing_does_not_bring_a_merged_post_back(): void
+    {
+        $winner = $this->blogPost('tekirdag-yemek-odasi-montaji', 'Tekirdağ yemek odası montajı');
+        $loser = $this->blogPost('tekirdag-yemek-odasi-montaji-2', 'Tekirdağ yemek odası montajı 2');
+
+        app(DuplicateMerger::class)->merge($winner, $loser);
+        $this->artisan('blog:publish-due')->assertSuccessful();
+
+        $this->assertSame(Blog::STATUS_DRAFT, $loser->fresh()->status);
+        $this->get('/blog/tekirdag-yemek-odasi-montaji-2')->assertRedirect('/blog/tekirdag-yemek-odasi-montaji')->assertStatus(301);
+
+        // Hatalı sürümde geri yayına çıkmış olanları migration tekrar taslağa alır.
+        $loser->forceFill(['status' => Blog::STATUS_PUBLISHED])->saveQuietly();
+        (require database_path('migrations/2026_12_13_000005_unpublish_merged_blogs.php'))->up();
+        $this->assertSame(Blog::STATUS_DRAFT, $loser->fresh()->status);
+        $this->assertSame(Blog::STATUS_PUBLISHED, $winner->fresh()->status);
+
+        // Düzeltme komutu birleştirilmiş yazıyı bir daha ele almaz.
+        $loser->forceFill(['status' => Blog::STATUS_PUBLISHED])->saveQuietly();
+        $this->artisan('seo:audit-fixes')->expectsOutputToContain('zaten düzgün ya da bulunamadı: Kopya yazıyı birleştir')->assertSuccessful();
     }
 }
