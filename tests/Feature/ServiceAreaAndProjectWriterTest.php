@@ -87,6 +87,24 @@ class ServiceAreaAndProjectWriterTest extends TestCase
         $this->assertGreaterThanOrEqual(130, mb_strlen((string) District::query()->where('slug', 'kapakli')->value('meta_description')));
     }
 
+    public function test_descriptions_just_under_the_ideal_length_are_lengthened_and_long_title_shortened(): void
+    {
+        $category = BlogCategory::query()->firstOrFail();
+        $shortish = Blog::create(['blog_category_id' => $category->id, 'title' => 'Çorlu IKEA', 'slug' => 'corlu-ikea-montaji', 'body_html' => '<p>x</p>',
+            'status' => Blog::STATUS_PUBLISHED, 'publish_at' => now()->subDay(), 'meta_description' => str_repeat('a', 118)]);
+        $good = str_repeat('b', 140);
+        $kept = Blog::create(['blog_category_id' => $category->id, 'title' => 'Saray baza', 'slug' => 'saray-ikea-baza-montaji', 'body_html' => '<p>x</p>',
+            'status' => Blog::STATUS_PUBLISHED, 'publish_at' => now()->subDay(), 'meta_description' => $good]);
+        $long = Blog::create(['blog_category_id' => $category->id, 'title' => 'x', 'slug' => 'saray-ikea-montaji', 'body_html' => '<p>x</p>',
+            'status' => Blog::STATUS_PUBLISHED, 'publish_at' => now()->subDay(), 'meta_title' => "Saray'da IKEA Kitaplık Montajı İçin Gerekli Malzemeler"]);
+
+        (require database_path('migrations/2026_12_13_000009_lengthen_remaining_meta_descriptions.php'))->up();
+
+        $this->assertStringStartsWith("Çorlu'da IKEA mobilya montajı:", $shortish->fresh()->meta_description);
+        $this->assertSame($good, $kept->fresh()->meta_description);
+        $this->assertSame("Saray'da IKEA Kitaplık Montajı Malzemeleri", $long->fresh()->meta_title);
+    }
+
     // ---------- İş anlatımı: AI ile üret ----------
 
     private function project(array $attributes = []): Project

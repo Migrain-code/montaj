@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Pages\Auth\Login;
 use App\Filament\Pages\PushNotifications;
 use App\Filament\Widgets\LatestQuoteRequestsWidget;
 use App\Filament\Widgets\QuoteStatsWidget;
@@ -31,7 +32,7 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->viteTheme('resources/css/filament/admin/theme.css')
-            ->login()
+            ->login(Login::class)
             ->brandName(fn () => site_name().' · Yönetim')
             ->colors([
                 'primary' => Color::Orange,

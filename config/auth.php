@@ -41,6 +41,9 @@ return [
         'web' => [
             'driver' => 'session',
             'provider' => 'users',
+            // "Beni hatırla" çerezi 6 ay geçerli (dakika). Panel oturumu 6 ay kapanmaz;
+            // SESSION_LIFETIME kısa kalır, böylece ziyaretçi/bot oturumları tabloda birikmez.
+            'remember' => (int) env('AUTH_REMEMBER_MINUTES', 60 * 24 * 180),
         ],
     ],
 

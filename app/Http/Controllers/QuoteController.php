@@ -21,7 +21,7 @@ class QuoteController extends Controller
     {
         return view('quote.create', [
             'metaTitle' => 'Teklif Al | Fotoğraf Gönderin, Fiyat Alın',
-            'metaDescription' => 'Mobilya montajı için teklif formunu doldurun; mobilyanızın fotoğrafını ekleyin, size en kısa sürede net fiyat verelim.',
+            'metaDescription' => "Mobilya montajı için teklif formunu doldurun, fotoğraf ve ilçenizi ekleyin; Çerkezköy, Kapaklı, Çorlu ve Saray'da kısa sürede net fiyat verelim.",
             'canonical' => route('quote.create'),
             'jsonLd' => [SchemaOrg::breadcrumbs([
                 ['name' => 'Ana Sayfa', 'url' => url('/')],
