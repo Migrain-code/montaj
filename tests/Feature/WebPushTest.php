@@ -7,8 +7,10 @@ use App\Filament\Pages\PushNotifications;
 use App\Filament\Resources\Users\Pages\ManageUsers;
 use App\Models\District;
 use App\Models\Province;
+use App\Models\PushDelivery;
 use App\Models\PushSubscription;
 use App\Models\QuoteRequest;
+use App\Models\SentNotification;
 use App\Models\Service;
 use App\Models\User;
 use App\Notifications\AdminMessageNotification;
@@ -455,5 +457,58 @@ class WebPushTest extends TestCase
         $this->assertSame(url('/admin/x?y=1'), AdminMessageNotification::normalizeUrl('https://www.dostmontaj.com/admin/x?y=1'));
         $this->assertSame(url('/admin'), AdminMessageNotification::normalizeUrl('https://kotu-site.example/giris'));
         $this->assertSame(url('/admin'), AdminMessageNotification::normalizeUrl(''));
+    }
+
+    // ---------- Gönderilen Bildirimler ----------
+
+    public function test_delivery_result_is_recorded_per_recipient(): void
+    {
+        Http::fake(['fcm.googleapis.com/*' => Http::response('', 201)]);
+
+        $withPhone = $this->user(UserRole::MusteriTemsilcisi);
+        $withoutPhone = $this->user(UserRole::Personel);
+        $this->subscribe($withPhone);
+
+        $this->post('/teklif-al', $this->quotePayload());
+
+        $row = SentNotification::query()->whereMorphedTo('notifiable', $withPhone)->firstOrFail();
+        $this->assertSame('İletildi', $row->delivery->label);
+        $this->assertSame('Yeni talep', $row->type_label);
+        $this->assertStringEndsWith('/admin/quote-requests/'.QuoteRequest::latest('id')->value('id'), $row->target_url);
+
+        $this->assertSame('Cihazı yok', SentNotification::query()->whereMorphedTo('notifiable', $withoutPhone)->firstOrFail()->delivery->label);
+    }
+
+    public function test_sent_notifications_page_is_for_super_admin_only(): void
+    {
+        Http::fake(['fcm.googleapis.com/*' => Http::response('', 500)]);
+
+        $admin = User::where('email', 'admin@example.com')->firstOrFail();
+        $rep = $this->user(UserRole::MusteriTemsilcisi);
+        $this->subscribe($rep);
+        $this->post('/teklif-al', $this->quotePayload());
+
+        $this->actingAs($admin)->get('/admin/gonderilen-bildirimler')
+            ->assertOk()
+            ->assertSee('Yeni teklif talebi')
+            ->assertSee($rep->name)
+            ->assertSee('İletilemedi')
+            ->assertSee('Okunmadı');
+
+        // Aynı oturumda kullanıcı değişince Filament oturumu kapatır; temiz oturumla dene.
+        $this->flushSession();
+        $this->actingAs($rep)->get('/admin/gonderilen-bildirimler')->assertForbidden();
+    }
+
+    public function test_deleting_a_log_row_removes_its_delivery_record(): void
+    {
+        $rep = $this->user(UserRole::MusteriTemsilcisi);
+        $this->post('/teklif-al', $this->quotePayload());
+
+        $row = SentNotification::query()->whereMorphedTo('notifiable', $rep)->firstOrFail();
+        $this->assertSame(1, PushDelivery::where('notification_id', $row->id)->count());
+
+        $row->delete();
+        $this->assertSame(0, PushDelivery::where('notification_id', $row->id)->count());
     }
 }
