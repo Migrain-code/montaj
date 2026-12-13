@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Enums\UserRole;
+use App\Models\Concerns\HasPushSubscriptions;
+use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Models\Contracts\HasAvatar;
 use Filament\Panel;
@@ -14,8 +16,8 @@ use Illuminate\Notifications\Notifiable;
 
 class User extends Authenticatable implements FilamentUser, HasAvatar
 {
-    /** @use HasFactory<\Database\Factories\UserFactory> */
-    use HasFactory, Notifiable;
+    /** @use HasFactory<UserFactory> */
+    use HasFactory, HasPushSubscriptions, Notifiable;
 
     protected $fillable = [
         'name', 'email', 'password', 'role',
@@ -34,6 +36,17 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
             'is_active' => 'boolean',
             'show_on_site' => 'boolean',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // Pasife alınan ya da silinen kişinin telefonuna artık bildirim gitmez.
+        static::updated(function (User $user) {
+            if ($user->wasChanged('is_active') && ! $user->is_active) {
+                $user->pushSubscriptions()->delete();
+            }
+        });
+        static::deleted(fn (User $user) => $user->pushSubscriptions()->delete());
     }
 
     /** Pasife alınan personel panele giremez. */
@@ -99,6 +112,17 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('is_active', true);
+    }
+
+    /**
+     * Siteden yeni teklif talebi gelince bildirim alanlar: talepleri gören ve dağıtan
+     * herkes (süper yönetici, müşteri temsilcisi, personel). Montajcı almaz; ona iş
+     * atanınca ayrıca bildirim gider.
+     */
+    public function scopeReceivesNewQuotes(Builder $query): Builder
+    {
+        return $query->where('is_active', true)
+            ->whereIn('role', [UserRole::SuperAdmin, UserRole::MusteriTemsilcisi, UserRole::Personel]);
     }
 
     public function scopeInstallers(Builder $query): Builder

@@ -82,6 +82,27 @@ Hizmet, il ve sayfa slug'ları kök dizinde yayınlandığı için panel, birbir
 - Spam koruması: gizli alan (honeypot) ve IP başına dakikada 5 gönderim sınırı.
 - Panelde **Talep bildirimi e-postası** doluysa ve `.env` içindeki `MAIL_*` ayarları yapılmışsa yeni talepler e-posta ile bildirilir.
 
+## Anlık bildirim (panel uygulaması)
+
+Panel telefona uygulama gibi eklenebilir (PWA) ve yeni talepte bildirim gönderir.
+
+| Olay | Kime gider |
+|---|---|
+| Siteden yeni teklif talebi | Aktif süper yönetici, müşteri temsilcisi ve personel |
+| Talep bir montajcıya atandı | Yalnız o montajcı (aynı atama için bir kez) |
+
+- **Açmak:** her kişi kendi cihazında sağ üst menü → **Anlık bildirimler** → **Bu cihazda bildirimleri aç**.
+  **Test bildirimi gönder** düğmesiyle hemen denenir. iPhone'da önce Safari → Paylaş → **Ana Ekrana Ekle**
+  (iOS 16.4+), sonra ana ekrandaki simgeden açılır.
+- Kilit ekranında müşteri adı/telefonu yazmaz; yalnız hizmet ve ilçe. Bildirimler paneldeki zile de düşer.
+- Gönderim kuyruktan yapılır: kuyruk işçisi cron'u çalışmıyorsa bildirim gitmez (test bildirimi hariç).
+- Paket yok: şifreleme ve VAPID `app/Services/WebPush` altında yalnız openssl ile yapılır. Tablo ve
+  `.env` adları `laravel-notification-channels/webpush` ile aynıdır.
+- VAPID anahtarları `.env`'de boşsa ilk kullanımda `storage/app/private/webpush-vapid.json` dosyasına
+  üretilir. Bu dosya silinirse herkes bildirimleri yeniden açmalıdır.
+- Güvenlik: abonelik yalnız bilinen push servislerinden kabul edilir (Google, Apple, Mozilla, Microsoft);
+  herkes yalnız kendi cihazını ekler/siler; çıkış yapınca o cihazın, pasife alınınca kişinin tüm cihazları silinir.
+
 ## Görseller
 
 Örnek görseller Unsplash lisanslı stok fotoğraflardır ve `database/seeders/images` altından `storage/app/public` içine kopyalanır.

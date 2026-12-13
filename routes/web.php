@@ -8,6 +8,7 @@ use App\Http\Controllers\GalleryController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\ProjectController;
+use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\QuoteController;
 use App\Http\Controllers\RegionController;
 use App\Http\Controllers\ServiceController;
@@ -69,6 +70,34 @@ Route::get('/admin-files/teklif/{quoteRequest}/{index}', [AdminFileController::c
     ->whereNumber('index')
     ->middleware('auth')
     ->name('admin.quote-photo');
+
+// Panel PWA'sı: anlık bildirim aboneliği (yalnız giriş yapmış kullanıcı, kendi cihazı için).
+Route::middleware(['auth', 'throttle:30,1'])->group(function () {
+    Route::post('/admin/push/subscription', [PushSubscriptionController::class, 'store'])->name('admin.push.store');
+    Route::delete('/admin/push/subscription', [PushSubscriptionController::class, 'destroy'])->name('admin.push.destroy');
+});
+
+// Panelin "Ana Ekrana Ekle" bilgisi. Kapsam yalnız /admin: sitenin kendisi uygulama olmaz.
+Route::get('/admin-manifest.webmanifest', function () {
+    $name = site_name();
+
+    return response()->json([
+        'id' => '/admin',
+        'name' => $name.' Yönetim',
+        'short_name' => $name,
+        'lang' => 'tr',
+        'start_url' => '/admin',
+        'scope' => '/admin',
+        'display' => 'standalone',
+        'background_color' => '#0f2a44',
+        'theme_color' => '#0f2a44',
+        'icons' => [
+            ['src' => asset('images/pwa/icon-192.png'), 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],
+            ['src' => asset('images/pwa/icon-512.png'), 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any'],
+            ['src' => asset('images/pwa/maskable-512.png'), 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'],
+        ],
+    ], 200, ['Content-Type' => 'application/manifest+json'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+})->name('admin.manifest');
 
 // IndexNow anahtar doğrulaması: /{anahtar}.txt yalnız yapılandırılmış anahtarla yanıt verir.
 Route::get('/{indexNowKey}.txt', function (string $indexNowKey) {

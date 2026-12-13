@@ -5,11 +5,14 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreQuoteRequest;
 use App\Mail\QuoteRequestReceived;
 use App\Models\QuoteRequest;
+use App\Models\User;
+use App\Notifications\NewQuoteRequestNotification;
 use App\Services\Media\WebpConverter;
 use App\Support\SchemaOrg;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\View\View;
 
 class QuoteController extends Controller
@@ -111,6 +114,14 @@ class QuoteController extends Controller
 
     protected function notify(QuoteRequest $quote): void
     {
+        // Panel kullanıcılarına anlık bildirim (telefon/bilgisayar) ve zil listesi.
+        // Kuyruğa yazılamazsa bile müşterinin talebi kaydedilmiş olarak kalır.
+        try {
+            Notification::send(User::query()->receivesNewQuotes()->get(), new NewQuoteRequestNotification($quote));
+        } catch (\Throwable $e) {
+            Log::warning('Teklif talebi bildirimi kuyruğa alınamadı: '.$e->getMessage(), ['quote_id' => $quote->getKey()]);
+        }
+
         $email = setting('notification_email');
 
         if (blank($email)) {

@@ -28,15 +28,18 @@ use App\Models\Setting;
 use App\Models\Testimonial;
 use App\Models\User;
 use App\Observers\IndexNowObserver;
+use App\Observers\QuoteAssignmentObserver;
 use App\Policies\ContentPolicy;
 use App\Policies\QuoteRequestPolicy;
 use App\Policies\SeoPolicy;
 use App\Policies\UserPolicy;
 use App\Support\Queue\SharedHostingWorker;
+use Illuminate\Auth\Events\Logout;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Queue\Worker;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
@@ -127,6 +130,18 @@ class AppServiceProvider extends ServiceProvider
             Service::class, Brand::class, Page::class, Project::class] as $model) {
             $model::observe(IndexNowObserver::class);
         }
+
+        QuoteRequest::observe(QuoteAssignmentObserver::class);
+
+        // Panelden çıkış yapan cihaza artık bildirim gitmez. Cihazın abonelik adresi
+        // bildirimler açılırken oturuma yazılır (PushNotifications sayfası).
+        Event::listen(Logout::class, function (Logout $event) {
+            $endpoint = session('push_endpoint');
+
+            if ($endpoint && $event->user && method_exists($event->user, 'deletePushSubscription')) {
+                $event->user->deletePushSubscription($endpoint);
+            }
+        });
 
         RateLimiter::for('quote', fn (Request $request) => Limit::perMinute(5)->by($request->ip()));
 
