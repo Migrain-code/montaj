@@ -8,6 +8,7 @@ use App\Models\Brand;
 use App\Models\District;
 use App\Models\Redirect;
 use App\Models\Service;
+use App\Models\Setting;
 use App\Services\Ai\ArticleGenerator;
 use App\Services\Seo\ContentRegistry;
 use App\Services\Seo\ContentScorer;
@@ -236,5 +237,51 @@ class SeoAuditFixesTest extends TestCase
         $this->assertStringContainsString('"@type":"Service"', $html);
         $this->assertStringContainsString('"areaServed":{"@type":"City","name":"Kapaklı"', $html);
         $this->assertStringContainsString('#business"}', $html);
+    }
+
+    // ---------- Tek seferlik düzeltme komutu ----------
+
+    public function test_audit_fix_command_previews_then_applies_once(): void
+    {
+        config(['seo.ai.api_key' => 'test-key', 'seo.ai.base_url' => 'https://openrouter.ai/api/v1', 'seo.ai.model' => 'test/model']);
+
+        Http::fake(['openrouter.ai/*' => Http::response(['choices' => [['message' => ['content' => json_encode([
+            'title' => "Kapaklı'da Gardırop Montajı",
+            'slug' => 'x',
+            'meta_title' => "Kapaklı'da Gardırop Montajı",
+            'meta_description' => "Kapaklı'da gardırop montajı rehberi.",
+            'body_html' => '<h2>Bölüm</h2><p>'.str_repeat('metin ', 800).'</p>',
+            'faqs' => [],
+        ], JSON_UNESCAPED_UNICODE)]]]])]);
+
+        $typo = $this->blogPost('corlu-gardiropt-montaji', "Çorlu'da Gardırop Montajı");
+        $wrong = $this->blogPost('cerkezkoy-kapakli-gardrop-montaji-kilavuz', "Çerkezköy'de Kapaklı Gardırop Montajı", ['primary_keyword' => 'kapaklı gardırop montajı', 'image' => 'blog/gardirop.webp']);
+        $original = $this->blogPost('tekirdag-yemek-odasi-montaji', "Tekirdağ'da Yemek Odası Montajı");
+        $copy = $this->blogPost('tekirdag-yemek-odasi-montaji-2', "Tekirdağ'da Yemek Odası Montajı Kolay Adımlar");
+        Setting::set('meta_description', str_repeat('uzun açıklama ', 14));
+
+        // Önizleme hiçbir şeyi değiştirmez.
+        $this->artisan('seo:audit-fixes')->assertSuccessful();
+        $this->assertSame('corlu-gardiropt-montaji', $typo->fresh()->slug);
+        Http::assertNothingSent();
+
+        $this->artisan('seo:audit-fixes', ['--apply' => true])->assertSuccessful();
+
+        $this->assertSame('corlu-gardirop-montaji', $typo->fresh()->slug);
+        $this->get('/blog/corlu-gardiropt-montaji')->assertStatus(301)->assertRedirect('/blog/corlu-gardirop-montaji');
+
+        $fresh = Blog::query()->where('slug', 'kapakli-gardirop-montaji')->firstOrFail();
+        $this->assertTrue($fresh->is_published);
+        $this->assertSame('blog/gardirop.webp', $fresh->image, 'kapak görseli yeni yazıya taşınmalı');
+        $this->assertFalse($wrong->fresh()->is_published);
+        $this->get('/blog/cerkezkoy-kapakli-gardrop-montaji-kilavuz')->assertStatus(301)->assertRedirect('/blog/kapakli-gardirop-montaji');
+
+        $this->assertSame($original->getKey(), $copy->fresh()->merged_into_id);
+        $this->assertLessThanOrEqual(160, mb_strlen((string) setting('meta_description')));
+
+        // İkinci çalıştırma zararsız: yeni yazı üretilmez.
+        $before = Blog::query()->count();
+        $this->artisan('seo:audit-fixes', ['--apply' => true])->assertSuccessful();
+        $this->assertSame($before, Blog::query()->count());
     }
 }

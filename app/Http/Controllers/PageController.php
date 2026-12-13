@@ -43,7 +43,7 @@ class PageController extends Controller
     {
         return view('about', [
             'services' => Service::query()->active()->ordered()->get(),
-            'metaTitle' => 'Hakkımızda | '.site_name(),
+            'metaTitle' => 'Hakkımızda | Çerkezköy Mobilya Montaj Ekibi',
             'metaDescription' => 'Trakya bölgesinde mobilya montaj hizmeti veren ekibimiz hakkında bilgi: nasıl çalışıyoruz, nerelere geliyoruz, neden bizi tercih etmelisiniz.',
             'canonical' => route('about'),
             'jsonLd' => [SchemaOrg::breadcrumbs([
