@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Users;
 
 use App\Enums\UserRole;
+use App\Filament\Resources\Users\Actions\SendMessageAction;
 use App\Filament\Resources\Users\Pages\ManageUsers;
 use App\Filament\Support\FormHelpers;
 use App\Models\QuoteRequest;
@@ -123,6 +124,12 @@ class UserResource extends Resource
                         $state >= 5 => 'danger',
                         default => 'warning',
                     }),
+                TextColumn::make('push_subscriptions_count')->label('Bildirim')
+                    ->counts('pushSubscriptions')
+                    ->formatStateUsing(fn (int $state) => $state > 0 ? $state.' cihaz' : 'kapalı')
+                    ->badge()
+                    ->color(fn (int $state) => $state > 0 ? 'success' : 'gray')
+                    ->tooltip('Anlık bildirimi açık cihaz sayısı. Kapalıysa kişi bildirimi yalnız paneldeki zilde görür.'),
                 ToggleColumn::make('show_on_site')->label('Sitede'),
                 ToggleColumn::make('is_active')->label('Aktif'),
             ])
@@ -132,10 +139,11 @@ class UserResource extends Resource
                 TernaryFilter::make('is_active')->label('Hesap durumu'),
             ])
             ->recordActions([
+                SendMessageAction::row(),
                 EditAction::make(),
                 DeleteAction::make(),
             ])
-            ->toolbarActions([BulkActionGroup::make([DeleteBulkAction::make()])])
+            ->toolbarActions([BulkActionGroup::make([SendMessageAction::bulk(), DeleteBulkAction::make()])])
             ->defaultSort('role');
     }
 

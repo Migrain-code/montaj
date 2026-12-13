@@ -4,12 +4,14 @@ namespace Tests\Feature;
 
 use App\Enums\UserRole;
 use App\Filament\Pages\PushNotifications;
+use App\Filament\Resources\Users\Pages\ManageUsers;
 use App\Models\District;
 use App\Models\Province;
 use App\Models\PushSubscription;
 use App\Models\QuoteRequest;
 use App\Models\Service;
 use App\Models\User;
+use App\Notifications\AdminMessageNotification;
 use App\Notifications\NewQuoteRequestNotification;
 use App\Notifications\QuoteAssignedNotification;
 use App\Services\WebPush\Base64Url;
@@ -369,5 +371,89 @@ class WebPushTest extends TestCase
             $this->assertFileExists(public_path(parse_url($icon['src'], PHP_URL_PATH)));
         }
         $this->assertFileExists(public_path('admin-sw.js'));
+    }
+
+    // ---------- Süper yöneticinin elle gönderdiği bildirim ----------
+
+    public function test_super_admin_sends_a_message_to_chosen_users(): void
+    {
+        Http::fake(['fcm.googleapis.com/*' => Http::response('', 201)]);
+        config(['app.url' => 'https://dostmontaj.com']);
+
+        $admin = User::where('email', 'admin@example.com')->firstOrFail();
+        $chosen = $this->user(UserRole::Personel);
+        $other = $this->user(UserRole::Personel);
+        $this->subscribe($chosen);
+
+        Livewire::actingAs($admin)->test(ManageUsers::class)
+            ->callAction('sendMessage', [
+                'everyone' => false,
+                'recipients' => [$chosen->id],
+                'title' => 'Yarın toplantı',
+                'body' => 'Saat 09:00, depoda.',
+                'url' => 'https://dostmontaj.com/admin/quote-requests',
+            ])
+            ->assertHasNoActionErrors()
+            ->assertNotified('1 kişiye gönderildi');
+
+        Http::assertSent(function (Request $request) {
+            $payload = $this->decrypt($request->body());
+
+            return $payload['title'] === 'Yarın toplantı'
+                && $payload['body'] === 'Saat 09:00, depoda.'
+                && str_ends_with($payload['url'], '/admin/quote-requests');
+        });
+
+        $this->assertSame(1, $chosen->notifications()->count());
+        $this->assertSame(0, $other->notifications()->count());
+    }
+
+    public function test_message_to_everyone_skips_inactive_users(): void
+    {
+        Notification::fake();
+
+        $admin = User::where('email', 'admin@example.com')->firstOrFail();
+        $installer = $this->user(UserRole::Montajci);
+        $inactive = $this->user(UserRole::Personel, ['is_active' => false]);
+
+        Livewire::actingAs($admin)->test(ManageUsers::class)
+            ->callAction('sendMessage', ['everyone' => true, 'title' => 'Duyuru', 'body' => 'Herkese merhaba.'])
+            ->assertHasNoActionErrors();
+
+        Notification::assertSentTo([$admin, $installer], AdminMessageNotification::class);
+        Notification::assertNotSentTo($inactive, AdminMessageNotification::class);
+    }
+
+    public function test_row_and_bulk_actions_send_to_those_users(): void
+    {
+        Notification::fake();
+
+        $admin = User::where('email', 'admin@example.com')->firstOrFail();
+        $a = $this->user(UserRole::Personel);
+        $b = $this->user(UserRole::Montajci);
+
+        Livewire::actingAs($admin)->test(ManageUsers::class)
+            ->callTableAction('sendMessageTo', $a, ['title' => 'Tek', 'body' => 'Sana özel.'])
+            ->callTableBulkAction('sendMessageBulk', [$a, $b], ['title' => 'Toplu', 'body' => 'İkinize.']);
+
+        Notification::assertSentToTimes($a, AdminMessageNotification::class, 2);
+        Notification::assertSentToTimes($b, AdminMessageNotification::class, 1);
+    }
+
+    public function test_only_super_admin_can_send_messages(): void
+    {
+        $rep = $this->user(UserRole::MusteriTemsilcisi);
+
+        $this->actingAs($rep)->get('/admin/users')->assertForbidden();
+    }
+
+    public function test_message_link_cannot_leave_the_site(): void
+    {
+        config(['app.url' => 'https://dostmontaj.com']);
+
+        $this->assertSame(url('/admin/quote-requests/5'), AdminMessageNotification::normalizeUrl('/admin/quote-requests/5'));
+        $this->assertSame(url('/admin/x?y=1'), AdminMessageNotification::normalizeUrl('https://www.dostmontaj.com/admin/x?y=1'));
+        $this->assertSame(url('/admin'), AdminMessageNotification::normalizeUrl('https://kotu-site.example/giris'));
+        $this->assertSame(url('/admin'), AdminMessageNotification::normalizeUrl(''));
     }
 }
