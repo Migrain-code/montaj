@@ -19,6 +19,7 @@ use App\Services\InternalLink\LinkApplier;
 use App\Support\AutomationLog;
 use App\Support\PathNormalizer;
 use App\Support\SeoConfig;
+use App\Support\ServiceArea;
 use App\Support\TurkishText;
 use Illuminate\Database\Eloquent\Model;
 use RuntimeException;
@@ -781,8 +782,8 @@ class RankBooster
         $lines = match (true) {
             $page instanceof District => ['SAYFA: '.$page->name.' ilçe sayfası', 'İL: '.$page->province?->name],
             $page instanceof Province => ['SAYFA: '.$page->name.' il sayfası'],
-            $page instanceof Blog => ['SAYFA: "'.$page->title.'" başlıklı rehber blog yazısı', 'HİZMET BÖLGESİ: Tekirdağ, Edirne ve Kırklareli (Trakya)'],
-            default => ['SAYFA: '.$page->title.' hizmet sayfası', 'HİZMET BÖLGESİ: Tekirdağ, Edirne ve Kırklareli (Trakya)'],
+            $page instanceof Blog => ['SAYFA: "'.$page->title.'" başlıklı rehber blog yazısı', ServiceArea::promptLine()],
+            default => ['SAYFA: '.$page->title.' hizmet sayfası', ServiceArea::promptLine()],
         };
 
         if ($page instanceof District) {
@@ -806,7 +807,8 @@ class RankBooster
     private function systemPrompt(): string
     {
         return implode("\n", [
-            'Sen Trakya bölgesinde (Tekirdağ, Edirne, Kırklareli) mobilya montaj hizmeti veren bir firmanın',
+            'Sen Tekirdağ\'da mobilya montaj hizmeti veren bir firmanın',
+            ServiceArea::promptLine(),
             'yerel SEO editörüsün. Türkçe, sade ve güven veren bir dille yazarsın.',
             '',
             'MUTLAK KURALLAR:',

@@ -8,6 +8,7 @@ use App\Models\SeoKeyword;
 use App\Services\Seo\OpportunityHunter;
 use App\Support\AutomationLog;
 use App\Support\SeoConfig;
+use App\Support\ServiceArea;
 use App\Support\TurkishText;
 use Illuminate\Support\Str;
 
@@ -238,7 +239,8 @@ class ArticleGenerator
     private function systemPrompt(): string
     {
         return implode("\n", [
-            'Sen Trakya bölgesinde (Tekirdağ, Edirne, Kırklareli) mobilya montaj hizmeti veren bir firmanın',
+            'Sen Tekirdağ\'da mobilya montaj hizmeti veren bir firmanın',
+            ServiceArea::promptLine(),
             'içerik yazarısın. Türkçe, sade ve güven veren bir dille yazarsın.',
             '',
             'KURALLAR:',
@@ -289,13 +291,12 @@ class ArticleGenerator
         $lines[] = 'YAPI: kısa giriş paragrafı → H2 bölümleri (gerekirse H3 alt başlık) → kapanış CTA paragrafı.';
         $lines[] = 'Listeler için <ul><li> kullan. Gerekirse <table> ile karşılaştırma tablosu ekle.';
         $lines[] = '';
-        $lines[] = 'meta_title en fazla 60 karakter, meta_description en fazla 155 karakter olsun.';
+        $lines[] = 'meta_title en fazla 60 karakter olsun. meta_description 130-155 karakter: yazının neyi anlattığını somut söyleyen (ana kelime + 2-3 alt konu) tek-iki cümle; "bilgi edinin", "keşfedin" gibi boş kapanış kullanma.';
         $lines[] = 'faqs: 3-5 adet, bu yazıya özgü gerçek sorular.';
         $lines[] = 'image_suggestion: yazıya uygun görselin kısa ALT metni (Türkçe, tek cümle).';
         $lines[] = '';
-        $lines[] = 'BÖLGE BAĞLAMI: Tekirdağ (Çorlu, Çerkezköy, Kapaklı, Süleymanpaşa, Ergene...),';
-        $lines[] = 'Edirne (merkez, Keşan, Uzunköprü...), Kırklareli (Lüleburgaz, Babaeski, Vize...).';
-        $lines[] = 'Bölgeden söz ederken yalnız bu gerçek yer adlarını kullan.';
+        $lines[] = 'BÖLGE BAĞLAMI: '.ServiceArea::promptLine();
+        $lines[] = 'Bölgeden söz ederken yalnız bu ilçe adlarını kullan.';
 
         return implode("\n", $lines);
     }

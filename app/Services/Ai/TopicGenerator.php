@@ -11,6 +11,7 @@ use App\Services\Seo\OpportunityHunter;
 use App\Services\Seo\TopicDecision;
 use App\Support\AutomationLog;
 use App\Support\SeoConfig;
+use App\Support\ServiceArea;
 use App\Support\TurkishText;
 
 /**
@@ -139,7 +140,8 @@ class TopicGenerator
     private function systemPrompt(): string
     {
         return implode("\n", [
-            'Sen Trakya bölgesinde (Tekirdağ, Edirne, Kırklareli) mobilya montaj hizmeti veren bir firmanın',
+            'Sen Tekirdağ\'da mobilya montaj hizmeti veren bir firmanın',
+            ServiceArea::promptLine(),
             'SEO içerik stratejistisin. Türkçe yazarsın.',
             '',
             'Görevin: verilen kategori için BENZERSİZ blog konuları üretmek.',

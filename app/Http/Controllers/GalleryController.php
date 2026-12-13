@@ -24,7 +24,7 @@ class GalleryController extends Controller
             'items' => GalleryItem::query()->active()->with('category')->ordered()->get(),
             'activeCategory' => $activeCategory,
             'metaTitle' => 'Galeri | Yaptığımız Mobilya Montaj Çalışmaları',
-            'metaDescription' => 'Trakya bölgesinde tamamladığımız gardırop, yatak-baza, TV ünitesi, IKEA ve ofis mobilyası montaj çalışmalarından fotoğraflar.',
+            'metaDescription' => 'Çerkezköy, Kapaklı, Çorlu ve Saray\'da tamamladığımız gardırop, yatak-baza, TV ünitesi, IKEA ve ofis mobilyası montajlarından fotoğraflar.',
             'canonical' => route('gallery.index'),
             'jsonLd' => [SchemaOrg::breadcrumbs([
                 ['name' => 'Ana Sayfa', 'url' => url('/')],

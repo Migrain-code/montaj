@@ -8,6 +8,7 @@ use App\Models\Province;
 use App\Models\Service;
 use App\Services\Seo\KeywordSections;
 use App\Support\AutomationLog;
+use App\Support\ServiceArea;
 use App\Support\TurkishText;
 use Illuminate\Database\Eloquent\Model;
 
@@ -214,7 +215,8 @@ class RegionContentEnricher
     private function systemPrompt(): string
     {
         return implode("\n", [
-            'Sen Trakya bölgesinde (Tekirdağ, Edirne, Kırklareli) mobilya montaj hizmeti veren bir firmanın',
+            'Sen Tekirdağ\'da mobilya montaj hizmeti veren bir firmanın',
+            ServiceArea::promptLine(),
             'SEO içerik yazarısın. Türkçe, sade ve güven veren bir dille yazarsın.',
             '',
             'MUTLAK KURALLAR:',
@@ -343,7 +345,7 @@ class RegionContentEnricher
             'bunları bağlam olarak kullan):',
             '- '.implode("\n- ", (array) $service->what_we_do),
             '',
-            'HİZMET BÖLGESİ: Tekirdağ, Edirne ve Kırklareli (Trakya).',
+            ServiceArea::promptLine(),
             '',
             'İSTENEN YAPI (650-800 kelime, EN AZ 600):',
             '1. Giriş paragrafları (H2 başlığı olmadan)',
@@ -402,7 +404,7 @@ class RegionContentEnricher
             'veya "en iyi/en çok tercih edilen" gibi yorumlar YAZMA. Yetkili servis olduğumuzu ima ETME.',
             'Markanın kendisini değil, bu markanın ürünlerini MONTE EDERKEN yaptığımız işi anlat.',
             '',
-            'HİZMET BÖLGESİ: Tekirdağ, Edirne ve Kırklareli (Trakya).',
+            ServiceArea::promptLine(),
             '',
             'İSTENEN YAPI (600-750 kelime, EN AZ 600):',
             '1. Giriş paragrafları (H2 başlığı olmadan): '.$brand->name.' mobilyalarının kurulumu için kısa bir çerçeve.',

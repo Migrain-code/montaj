@@ -15,8 +15,8 @@ class RegionController extends Controller
     {
         return view('regions.index', [
             'provinces' => Province::query()->active()->ordered()->with('activeDistricts')->get(),
-            'metaTitle' => 'Hizmet Bölgeleri | Tekirdağ, Edirne ve Kırklareli',
-            'metaDescription' => 'Trakya bölgesinde mobilya montaj hizmeti verdiğimiz il ve ilçeler. Tekirdağ, Edirne ve Kırklareli\'nin tüm ilçelerine geliyoruz.',
+            'metaTitle' => 'Hizmet Bölgeleri | Çerkezköy, Kapaklı, Çorlu, Saray',
+            'metaDescription' => 'Tekirdağ\'da mobilya montajı için geldiğimiz ilçeler: Çerkezköy, Kapaklı, Çorlu ve Saray. İlçenize göre randevu, ulaşım ve sık sorulan sorular.',
             'canonical' => route('regions.index'),
             'jsonLd' => [SchemaOrg::breadcrumbs([
                 ['name' => 'Ana Sayfa', 'url' => url('/')],

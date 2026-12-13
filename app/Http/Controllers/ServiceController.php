@@ -15,7 +15,7 @@ class ServiceController extends Controller
         return view('services.index', [
             'services' => Service::query()->active()->ordered()->get(),
             'metaTitle' => 'Mobilya Montaj Hizmetlerimiz',
-            'metaDescription' => 'Gardırop, baza, TV ünitesi, masa-sandalye, kitaplık, IKEA ve ofis mobilyası montajı. Tekirdağ, Edirne ve Kırklareli\'nde profesyonel kurulum.',
+            'metaDescription' => 'Gardırop, baza, TV ünitesi, masa-sandalye, kitaplık, IKEA ve ofis mobilyası montajı. Çerkezköy, Kapaklı, Çorlu ve Saray\'da profesyonel kurulum.',
             'canonical' => route('services.index'),
             'jsonLd' => [SchemaOrg::breadcrumbs([
                 ['name' => 'Ana Sayfa', 'url' => url('/')],

@@ -17,7 +17,7 @@ class BrandController extends Controller
         return view('brands.index', [
             'brands' => Brand::query()->active()->ordered()->with('service:id,slug')->get(),
             'metaTitle' => 'Montajını Yaptığımız Mobilya Markaları',
-            'metaDescription' => 'İstikbal, Bellona, Doğtaş, Yataş, Çilek, IKEA ve daha fazlası. Marka fark etmeksizin Tekirdağ, Edirne ve Kırklareli\'nde mobilya montaj hizmeti veriyoruz.',
+            'metaDescription' => 'İstikbal, Bellona, Doğtaş, Yataş, Çilek, IKEA ve daha fazlası. Marka fark etmeksizin Çerkezköy, Kapaklı, Çorlu ve Saray\'da mobilya montajı yapıyoruz.',
             'canonical' => route('brands.index'),
             'jsonLd' => [SchemaOrg::breadcrumbs($this->crumbs())],
         ]);

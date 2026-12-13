@@ -14,7 +14,7 @@ class ProjectController extends Controller
         return view('projects.index', [
             'projects' => Project::query()->active()->ordered()->with(['district.province', 'brand', 'service'])->get(),
             'metaTitle' => 'İşlerimiz | Tamamladığımız Mobilya Montajları',
-            'metaDescription' => 'Trakya\'da tamamladığımız mobilya montaj işleri: öncesi ve sonrası fotoğrafları, kurulan ürünler, marka ve bölge bilgisiyle.',
+            'metaDescription' => 'Çerkezköy, Kapaklı, Çorlu ve Saray\'da tamamladığımız mobilya montaj işleri: öncesi ve sonrası fotoğrafları, kurulan ürünler, marka ve ilçe bilgisiyle.',
             'canonical' => route('projects.index'),
             'jsonLd' => [SchemaOrg::breadcrumbs($this->crumbs())],
         ]);

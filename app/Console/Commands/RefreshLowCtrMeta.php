@@ -92,9 +92,9 @@ class RefreshLowCtrMeta extends Command
                         'İçerik özeti: '.Str::limit(strip_tags((string) $content->bodyHtml), 900),
                         '',
                         'KURALLAR:',
-                        '- meta_title en fazla 60 karakter, meta_description en fazla 155 karakter.',
+                        '- meta_title en fazla 60 karakter, meta_description 130-155 karakter (sayfanın neyi anlattığını somut söylesin).',
                         '- Rakam, ödül, garanti gibi doğrulanamaz iddia UYDURMA.',
-                        '- Tıklamaya teşvik et ama abartma. Bölge adını (Tekirdağ/Edirne/Kırklareli) uygunsa kullan.',
+                        '- Tıklamaya teşvik et ama abartma. Bölge adını (Çerkezköy, Kapaklı, Çorlu, Saray) uygunsa kullan; başka il/ilçe yazma.',
                     ]),
                     ['content_type' => $analysis->content_type, 'content_id' => $analysis->content_id],
                 );

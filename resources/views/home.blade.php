@@ -248,7 +248,7 @@
     {{-- Hizmet bölgeleri --}}
     <section class="section {{ $testimonials->isNotEmpty() ? 'bg-mist' : '' }}" id="bolgeler">
         <div class="container">
-            <x-section-title subtitle="Hizmet Bölgeleri" title="Trakya'nın Her Noktasına Geliyoruz" text="Tekirdağ, Edirne ve Kırklareli'nin tüm ilçelerinde mobilya montaj hizmeti." :center="true" />
+            <x-section-title subtitle="Hizmet Bölgeleri" title="Tekirdağ'da Geldiğimiz İlçeler" text="Çerkezköy, Kapaklı, Çorlu ve Saray'da mobilya montaj hizmeti." :center="true" />
             <div class="row g-4">
                 @foreach ($provinces as $province)
                     <div class="col-lg-4 reveal">

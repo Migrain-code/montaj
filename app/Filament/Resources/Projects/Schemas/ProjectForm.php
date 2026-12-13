@@ -4,6 +4,9 @@ namespace App\Filament\Resources\Projects\Schemas;
 
 use App\Filament\Support\FormHelpers;
 use App\Models\Project;
+use App\Services\Ai\AiClient;
+use App\Services\Ai\ProjectWriter;
+use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\RichEditor;
@@ -12,12 +15,57 @@ use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+use Throwable;
 
 class ProjectForm
 {
+    /** İşin anlatımını başlık + kısa özete göre yapay zekâya yazdırır; Google açıklaması boşsa onu da doldurur. */
+    public static function aiWriteAction(): Action
+    {
+        return Action::make('aiWrite')
+            ->label('AI ile üret')
+            ->icon(Heroicon::OutlinedSparkles)
+            ->visible(fn () => app(AiClient::class)->isConfigured())
+            ->requiresConfirmation(fn (RichEditor $component) => filled(trim(strip_tags((string) $component->getState()))))
+            ->modalHeading('Mevcut anlatım değişsin mi?')
+            ->modalDescription('Yazdığınız metnin yerine başlık ve kısa özete göre yeni bir metin üretilir.')
+            ->modalSubmitActionLabel('Üret')
+            ->action(function (RichEditor $component, Get $get, Set $set) {
+                try {
+                    $result = app(ProjectWriter::class)->write([
+                        'title' => $get('title'),
+                        'summary' => $get('summary'),
+                        'items' => $get('items'),
+                        'district_id' => $get('district_id'),
+                        'brand_id' => $get('brand_id'),
+                        'service_id' => $get('service_id'),
+                        'completed_at' => $get('completed_at'),
+                        'images' => $get('images'),
+                    ]);
+                } catch (Throwable $e) {
+                    Notification::make()->danger()->title('Metin üretilemedi')->body($e->getMessage())->send();
+
+                    return;
+                }
+
+                $component->state($result['body']);
+
+                if (blank($get('meta_description'))) {
+                    $set('meta_description', $result['meta_description']);
+                }
+
+                Notification::make()->success()->title('Anlatım yazıldı')
+                    ->body('Okuyup gerekirse düzeltin, sonra kaydedin. Yanlış bir ayrıntı varsa kısa özete ekleyip yeniden üretin.')->send();
+            });
+    }
+
     public static function configure(Schema $schema): Schema
     {
         return $schema
@@ -31,7 +79,9 @@ class ProjectForm
                         TagsInput::make('items')->label('Bu işte kurulanlar')
                             ->placeholder('Ürün yazıp Enter\'a basın (Gardırop, Kitaplık…)'),
                         RichEditor::make('body')->label('İşin anlatımı')
-                            ->helperText('Birkaç cümle gerçek bilgi: ne geldi, ne kuruldu, varsa özel bir durum. Yalnız fotoğraftan oluşan sayfayı Google zayıf sayar.'),
+                            ->helperText(fn () => 'Birkaç cümle gerçek bilgi: ne geldi, ne kuruldu, varsa özel bir durum. Yalnız fotoğraftan oluşan sayfayı Google zayıf sayar.'
+                                .(app(AiClient::class)->isConfigured() ? ' Sağ üstteki buton başlık ve kısa özete göre yazar: ayrıntıyı özete ne kadar çok yazarsanız metin o kadar gerçek olur.' : ''))
+                            ->hintAction(self::aiWriteAction()),
                     ])->columnSpanFull(),
 
                 Section::make('Bağlantılar')

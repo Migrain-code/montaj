@@ -44,7 +44,7 @@ class PageController extends Controller
         return view('about', [
             'services' => Service::query()->active()->ordered()->get(),
             'metaTitle' => 'Hakkımızda | Çerkezköy Mobilya Montaj Ekibi',
-            'metaDescription' => 'Trakya bölgesinde mobilya montaj hizmeti veren ekibimiz hakkında bilgi: nasıl çalışıyoruz, nerelere geliyoruz, neden bizi tercih etmelisiniz.',
+            'metaDescription' => 'Çerkezköy, Kapaklı, Çorlu ve Saray\'da mobilya montajı yapan ekibimiz: nasıl çalıştığımız, hangi ilçelere geldiğimiz ve fiyatı nasıl belirlediğimiz.',
             'canonical' => route('about'),
             'jsonLd' => [SchemaOrg::breadcrumbs([
                 ['name' => 'Ana Sayfa', 'url' => url('/')],
@@ -69,7 +69,7 @@ class PageController extends Controller
         return view('faq', [
             'faqs' => $faqs,
             'metaTitle' => 'Sık Sorulan Sorular | Mobilya Montajı',
-            'metaDescription' => 'Mobilya montaj fiyatları, randevu süresi, hizmet bölgeleri ve ödeme hakkında sık sorulan sorular.',
+            'metaDescription' => 'Mobilya montaj fiyatı nasıl belirlenir, randevu ne kadar sürede verilir, hangi ilçelere gelinir, ödeme nasıl yapılır? Sık sorulan soruların kısa yanıtları.',
             'canonical' => route('faq'),
             'jsonLd' => $jsonLd,
         ]);

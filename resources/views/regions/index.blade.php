@@ -3,7 +3,7 @@
 @section('content')
     @include('partials.page-banner', [
         'title' => 'Hizmet Bölgeleri',
-        'subtitle' => 'Tekirdağ, Edirne ve Kırklareli\'nin tüm ilçelerine mobilya montajı için geliyoruz.',
+        'subtitle' => 'Tekirdağ\'ın Çerkezköy, Kapaklı, Çorlu ve Saray ilçelerine mobilya montajı için geliyoruz.',
         'breadcrumbs' => [['name' => 'Ana Sayfa', 'url' => url('/')], ['name' => 'Hizmet Bölgeleri', 'url' => route('regions.index')]],
     ])
 
