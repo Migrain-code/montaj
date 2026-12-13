@@ -8,6 +8,7 @@ use App\Models\Page;
 use App\Models\Project;
 use App\Models\Redirect;
 use App\Models\Service;
+use App\Services\InternalLink\StoredLinkRewriter;
 use App\Support\AutomationLog;
 use App\Support\PathNormalizer;
 use Illuminate\Database\Eloquent\Model;
@@ -52,7 +53,10 @@ class SlugRedirectObserver
         // kapanırsa eski kural kullanıcıyı ilgisiz bir yere atmasın.)
         Redirect::query()->where('from_hash', PathNormalizer::hash($new))->update(['is_active' => false]);
 
-        AutomationLog::summary('redirect.slug_change', ['from' => $old, 'to' => $new], changed: true);
+        // Site içindeki kayıtlı linkler de yeni adrese geçsin: 301'den geçmesinler.
+        $links = app(StoredLinkRewriter::class)->rewrite($old, $new);
+
+        AutomationLog::summary('redirect.slug_change', ['from' => $old, 'to' => $new, 'links' => $links], changed: true);
     }
 
     private function path(Model $model, string $slug): ?string

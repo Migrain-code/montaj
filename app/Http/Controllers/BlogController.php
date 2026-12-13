@@ -47,7 +47,7 @@ class BlogController extends Controller
             'posts' => $posts,
             'categories' => BlogCategory::query()->active()->ordered()->withCount('publishedPosts')->get(),
             'activeCategory' => $category,
-            ...$this->paged($posts, $category->url, $category->meta_title ?: $category->name.' | Blog',
+            ...$this->paged($posts, $category->url, $category->meta_title ?: $category->name.' – Mobilya Montaj Blogu',
                 $category->meta_description ?: $category->description),
             'jsonLd' => [SchemaOrg::breadcrumbs($breadcrumbs)],
         ]);

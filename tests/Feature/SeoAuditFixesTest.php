@@ -6,6 +6,7 @@ use App\Models\Blog;
 use App\Models\BlogCategory;
 use App\Models\Brand;
 use App\Models\District;
+use App\Models\InternalLinkRule;
 use App\Models\Redirect;
 use App\Models\Service;
 use App\Models\Setting;
@@ -308,5 +309,38 @@ class SeoAuditFixesTest extends TestCase
         // Düzeltme komutu birleştirilmiş yazıyı bir daha ele almaz.
         $loser->forceFill(['status' => Blog::STATUS_PUBLISHED])->saveQuietly();
         $this->artisan('seo:audit-fixes')->expectsOutputToContain('zaten düzgün ya da bulunamadı: Kopya yazıyı birleştir')->assertSuccessful();
+    }
+
+    // ---------- Kayıtlı iç linkler yeni adrese geçer ----------
+
+    public function test_stored_links_follow_a_changed_address_or_a_merge(): void
+    {
+        $target = $this->blogPost('corlu-gardiropt-montaji', 'Çorlu gardırop montajı');
+        $other = $this->blogPost('corlu-gardiropt-montaji-2', 'Çorlu gardırop montajı 2');
+        $linking = $this->blogPost('baza', 'Baza', ['body_html' => '<p><a href="/blog/corlu-gardiropt-montaji">a</a> '
+            .'<a href="'.url('/blog/corlu-gardiropt-montaji').'/#x">b</a> <a href="/blog/corlu-gardiropt-montaji-2">c</a></p>']);
+        $district = District::query()->where('slug', 'kapakli')->firstOrFail();
+        $district->forceFill(['content' => '<p><a href="/blog/corlu-gardiropt-montaji?ref=1">d</a></p>'])->saveQuietly();
+        $rule = InternalLinkRule::create(['anchor_text' => 'çorlu gardırop', 'target_url' => '/blog/corlu-gardiropt-montaji', 'scope_type' => 'blog', 'is_active' => true]);
+        $updatedAt = $linking->fresh()->updated_at;
+
+        $target->update(['slug' => 'corlu-gardirop-montaji']);
+
+        $body = $linking->fresh()->body_html;
+        $this->assertStringContainsString('href="/blog/corlu-gardirop-montaji">a', $body);
+        $this->assertStringContainsString('href="/blog/corlu-gardirop-montaji#x">b', $body);
+        $this->assertStringContainsString('href="/blog/corlu-gardiropt-montaji-2">c', $body, 'daha uzun adres değişmez');
+        $this->assertStringContainsString('href="/blog/corlu-gardirop-montaji?ref=1"', $district->fresh()->content);
+        $this->assertSame('/blog/corlu-gardirop-montaji', $rule->fresh()->target_url);
+        $this->assertEquals($updatedAt, $linking->fresh()->updated_at, 'link düzeltmesi içerik değişikliği sayılmaz');
+
+        // Birleştirme: kaybedene giden link kazanana gider.
+        app(DuplicateMerger::class)->merge($target->fresh(), $other);
+        $this->assertStringContainsString('href="/blog/corlu-gardirop-montaji">c', $linking->fresh()->body_html);
+
+        // Önceden kalmış linkler: migration hepsini düzeltir (zincir son hedefe).
+        $linking->forceFill(['body_html' => '<p><a href="/blog/corlu-gardiropt-montaji-2">e</a></p>'])->saveQuietly();
+        (require database_path('migrations/2026_12_13_000006_rewrite_links_to_redirected_pages.php'))->up();
+        $this->assertSame('<p><a href="/blog/corlu-gardirop-montaji">e</a></p>', $linking->fresh()->body_html);
     }
 }

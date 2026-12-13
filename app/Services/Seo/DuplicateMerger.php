@@ -5,7 +5,9 @@ namespace App\Services\Seo;
 use App\Models\Blog;
 use App\Models\Redirect;
 use App\Models\SeoKeyword;
+use App\Services\InternalLink\StoredLinkRewriter;
 use App\Support\AutomationLog;
+use App\Support\PathNormalizer;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -46,7 +48,7 @@ class DuplicateMerger
 
         DB::transaction(function () use ($winner, $loser, &$redirect) {
             $redirect = Redirect::updateOrCreate(
-                ['from_hash' => \App\Support\PathNormalizer::hash($loser->path())],
+                ['from_hash' => PathNormalizer::hash($loser->path())],
                 [
                     'from_path' => $loser->path(),
                     'to_path' => $winner->path(),
@@ -69,6 +71,9 @@ class DuplicateMerger
                 ->where('owner_blog_id', $loser->getKey())
                 ->update(['owner_blog_id' => $winner->getKey()]);
         });
+
+        // Kaybedene verilmiş site içi linkler doğrudan kazanana gitsin.
+        app(StoredLinkRewriter::class)->rewrite($loser->path(), $winner->path());
 
         AutomationLog::summary('blog.merge', [
             'winner' => $winner->getKey(),
@@ -93,7 +98,7 @@ class DuplicateMerger
 
         DB::transaction(function () use ($loser) {
             Redirect::query()
-                ->where('from_hash', \App\Support\PathNormalizer::hash($loser->path()))
+                ->where('from_hash', PathNormalizer::hash($loser->path()))
                 ->where('source', Redirect::SOURCE_DUPLICATE_MERGE)
                 ->update(['is_active' => false]);
 
