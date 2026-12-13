@@ -276,7 +276,7 @@ class SystemCommandsTest extends TestCase
     {
         $this->actingAs($this->admin());
 
-        Artisan::shouldReceive('call')->once()->with('optimize', [], \Mockery::any())->andReturnUsing(function () {
+        Artisan::shouldReceive('call')->once()->with('site:optimize', [], \Mockery::any())->andReturnUsing(function () {
             $fresh = require base_path('bootstrap/app.php');
             $fresh->make(ConsoleKernel::class)->bootstrap();
 
@@ -580,5 +580,21 @@ class SystemCommandsTest extends TestCase
         foreach (['database', 'redis'] as $connection) {
             $this->assertGreaterThan($timeout, config("queue.connections.{$connection}.retry_after"), $connection);
         }
+    }
+
+    /** Güncellemeyle gelen yeni menü, "Önbellekleri oluştur"dan sonra 404 vermemeli. */
+    public function test_building_caches_leaves_no_stale_filament_menu_cache(): void
+    {
+        $this->assertSame('site:optimize', CommandCatalog::find('optimize')['command']);
+
+        // Gerçek "optimize" testte bootstrap/cache'e yazardı; yerine sahte komut.
+        Artisan::command('optimize', fn () => 0);
+
+        $cache = base_path('bootstrap/cache/filament/panels/admin.php');
+        $this->artisan('filament:cache-components')->assertSuccessful();
+        $this->assertFileExists($cache);
+
+        $this->artisan('site:optimize')->assertSuccessful();
+        $this->assertFileDoesNotExist($cache);
     }
 }

@@ -61,7 +61,7 @@ final class CommandCatalog
                 'setup'),
 
             // ---------- Önbellek ----------
-            'optimize' => self::entry('optimize', [], 'Önbellekleri oluştur',
+            'optimize' => self::entry('site:optimize', [], 'Önbellekleri oluştur',
                 'Yapılandırma, rota ve görünüm önbelleklerini oluşturarak siteyi hızlandırır. Her güncellemeden sonra çalıştırın.',
                 'cache'),
             'optimize-clear' => self::entry('optimize:clear', [], 'Tüm önbellekleri temizle',
