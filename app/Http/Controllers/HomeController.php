@@ -32,7 +32,7 @@ class HomeController extends Controller
 
         return view('home', [
             'services' => Service::query()->active()->where('is_featured', true)->ordered()->get(),
-            'brands' => Brand::query()->active()->ordered()->get(['id', 'name', 'slug']),
+            'brands' => Brand::query()->active()->ordered()->with('service:id,slug')->get(['id', 'name', 'slug', 'service_id']),
             // Öne çıkmayan hizmetler kart ızgarasını 13'e çıkarıp bozmasın diye
             // ayrı bir şerit olarak gösterilir; ana sayfa linkini yine de alırlar.
             'otherServices' => Service::query()->active()->where('is_featured', false)->ordered()->get(['id', 'title', 'slug']),

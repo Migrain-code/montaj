@@ -3,12 +3,15 @@
 namespace App\Services\Ai;
 
 use App\Models\BlogCategory;
+use App\Models\SeoKeyword;
 use App\Services\Seo\CannibalizationGuard;
 use App\Services\Seo\DuplicateGuard;
 use App\Services\Seo\KeywordPool;
+use App\Services\Seo\OpportunityHunter;
 use App\Services\Seo\TopicDecision;
 use App\Support\AutomationLog;
 use App\Support\SeoConfig;
+use App\Support\TurkishText;
 
 /**
  * AI konu üretimi + İKİ DETERMİNİSTİK FİLTRE (spec §3.3, §3.4).
@@ -55,7 +58,8 @@ class TopicGenerator
             }
 
             $title = $this->sanitizer->title($topic['title'] ?? null);
-            $keyword = $this->sanitizer->title($topic['primary_keyword'] ?? null, 120);
+            // Model listedeki "[Kapaklı = yer adı …]" notunu kelimeye katarsa ayıkla.
+            $keyword = $this->sanitizer->title(preg_replace('/\s*\[.*$/u', '', (string) ($topic['primary_keyword'] ?? '')), 120);
 
             if ($title === '') {
                 $rejected[] = TopicDecision::reject('empty_title', 'Başlık boş geldi.')->toLog('(boş)');
@@ -83,7 +87,7 @@ class TopicGenerator
 
             // Aynı turda iki kez aynı konuyu kabul etme.
             foreach ($accepted as $already) {
-                if (\App\Support\TurkishText::similarity($title, $already['title']) >= $this->duplicateGuard->threshold()) {
+                if (TurkishText::similarity($title, $already['title']) >= $this->duplicateGuard->threshold()) {
                     $rejected[] = TopicDecision::reject('duplicate_in_batch', 'Aynı turdaki başka bir adayla çakışıyor.', $already['title'])->toLog($title);
 
                     continue 2;
@@ -129,7 +133,7 @@ class TopicGenerator
     {
         $value = strtolower(trim((string) $value));
 
-        return array_key_exists($value, \App\Models\SeoKeyword::INTENTS) ? $value : 'informational';
+        return array_key_exists($value, SeoKeyword::INTENTS) ? $value : 'informational';
     }
 
     private function systemPrompt(): string
@@ -175,9 +179,16 @@ class TopicGenerator
             $lines[] = 'KULLANILABİLİR ANAHTAR KELİME HAVUZU (hiçbiri henüz bir içeriğe atanmamıştır).';
             $lines[] = 'primary_keyword alanını MUTLAKA bu listeden seç:';
 
+            $hunter = app(OpportunityHunter::class);
+
             foreach ($freeKeywords as $keyword) {
-                $lines[] = '- '.$keyword;
+                // Yer adı ile sıradan sözcük karışmasın: "kapaklı baza" = Kapaklı ilçesinde baza.
+                $region = $hunter->matchRegion($keyword);
+                $lines[] = '- '.$keyword.($region ? '   ['.$region['name'].' = yer adı: '.$region['label'].']' : '');
             }
+
+            $lines[] = 'Köşeli parantezdeki yer adı bir İLÇE/İLDİR; başlıkta o yer adını kullan,';
+            $lines[] = 'başka bir ilçe adı ekleme ve sözcüğü başka anlamda (ör. "kapaklı" = kapılı) kullanma.';
         } else {
             $lines[] = 'ANAHTAR KELİME HAVUZU BOŞ. Sahiplenilmemiş kelime kalmadı.';
             $lines[] = 'Bu durumda BOŞ liste döndür: {"topics":[]}';

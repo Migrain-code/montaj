@@ -29,6 +29,7 @@ use App\Models\Testimonial;
 use App\Models\User;
 use App\Observers\IndexNowObserver;
 use App\Observers\QuoteAssignmentObserver;
+use App\Observers\SlugRedirectObserver;
 use App\Policies\ContentPolicy;
 use App\Policies\QuoteRequestPolicy;
 use App\Policies\SeoPolicy;
@@ -67,7 +68,7 @@ class AppServiceProvider extends ServiceProvider
 
         $this->app->scoped('site.nav', fn () => [
             'navServices' => Service::query()->active()->ordered()->get(['id', 'title', 'slug', 'icon']),
-            'navBrands' => Brand::query()->active()->ordered()->get(['id', 'name', 'slug']),
+            'navBrands' => Brand::query()->active()->ordered()->with('service:id,slug')->get(['id', 'name', 'slug', 'service_id']),
             'navProvinces' => Province::query()->active()->ordered()->with('activeDistricts:id,province_id,name,slug')->get(['id', 'name', 'slug']),
             'footerPages' => Page::query()->active()->where('show_in_footer', true)->ordered()->get(['id', 'title', 'slug']),
         ]);
@@ -129,6 +130,11 @@ class AppServiceProvider extends ServiceProvider
         foreach ([Blog::class, Province::class, District::class,
             Service::class, Brand::class, Page::class, Project::class] as $model) {
             $model::observe(IndexNowObserver::class);
+        }
+
+        // Adresi değişen sayfanın eski adresi 404 vermesin: kendiliğinden 301 açılır.
+        foreach ([Blog::class, Service::class, Brand::class, Page::class, Project::class] as $model) {
+            $model::observe(SlugRedirectObserver::class);
         }
 
         QuoteRequest::observe(QuoteAssignmentObserver::class);

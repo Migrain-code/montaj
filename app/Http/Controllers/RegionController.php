@@ -35,7 +35,10 @@ class RegionController extends Controller
             ['name' => $province->name, 'url' => $province->url],
         ];
 
-        $jsonLd = [SchemaOrg::breadcrumbs($breadcrumbs)];
+        $jsonLd = [
+            SchemaOrg::breadcrumbs($breadcrumbs),
+            SchemaOrg::areaService($province->name, $province->url, $province->meta_description),
+        ];
 
         if ($faq = SchemaOrg::faq($province->faqs ?? [])) {
             $jsonLd[] = $faq;
@@ -70,7 +73,10 @@ class RegionController extends Controller
             ['name' => $district->name, 'url' => $district->url],
         ];
 
-        $jsonLd = [SchemaOrg::breadcrumbs($breadcrumbs)];
+        $jsonLd = [
+            SchemaOrg::breadcrumbs($breadcrumbs),
+            SchemaOrg::areaService($district->name, $district->url, $district->meta_description, $province->name),
+        ];
 
         if ($faq = SchemaOrg::faq($district->faqs ?? [])) {
             $jsonLd[] = $faq;

@@ -53,6 +53,22 @@
                             @endforeach
                         </div>
                     @endif
+
+                    @if ($neighbours['previous'] || $neighbours['next'])
+                        {{-- Yayın sırasındaki komşular: her yazı en az bir yazıdan link alır, yetim yazı kalmaz. --}}
+                        <nav class="row g-3 mt-4" aria-label="Diğer yazılar">
+                            <div class="col-md-6">
+                                @if ($neighbours['previous'])
+                                    <a class="service-list-item" href="{{ $neighbours['previous']->url }}" rel="prev"><i class="fa-solid fa-arrow-left"></i><span><small class="d-block text-muted">Önceki yazı</small>{{ $neighbours['previous']->title }}</span></a>
+                                @endif
+                            </div>
+                            <div class="col-md-6">
+                                @if ($neighbours['next'])
+                                    <a class="service-list-item" href="{{ $neighbours['next']->url }}" rel="next"><i class="fa-solid fa-arrow-right"></i><span><small class="d-block text-muted">Sonraki yazı</small>{{ $neighbours['next']->title }}</span></a>
+                                @endif
+                            </div>
+                        </nav>
+                    @endif
                 </div>
 
                 <aside class="col-lg-4">

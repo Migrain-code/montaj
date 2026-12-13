@@ -14,10 +14,13 @@ class Redirect extends Model
 
     public const SOURCE_DUPLICATE_MERGE = 'duplicate_merge';
 
+    public const SOURCE_SLUG_CHANGE = 'slug_change';
+
     public const SOURCES = [
         self::SOURCE_MANUAL => 'Elle eklendi',
         self::SOURCE_SUGGESTION => 'Otomatik öneri',
         self::SOURCE_DUPLICATE_MERGE => 'Çakışma birleştirme',
+        self::SOURCE_SLUG_CHANGE => 'Adres değişti',
     ];
 
     protected $fillable = [

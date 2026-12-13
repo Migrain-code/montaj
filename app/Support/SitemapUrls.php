@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Blog;
+use App\Models\BlogCategory;
 use App\Models\Brand;
 use App\Models\District;
 use App\Models\Page;
@@ -50,6 +51,14 @@ class SitemapUrls
         foreach (District::query()->active()->with('province')->get() as $district) {
             if ($district->province?->is_active) {
                 $urls[] = ['loc' => $district->url, 'lastmod' => $district->updated_at, 'priority' => '0.7', 'changefreq' => 'monthly'];
+            }
+        }
+
+        // Blog kategorileri: dizine açık sayfalar ve yazılara giden ikinci yol. Boş kategori
+        // girmez; yazısız liste sayfası "ince içerik" sayılır.
+        foreach (BlogCategory::query()->active()->ordered()->withCount('publishedPosts')->get() as $category) {
+            if ($category->published_posts_count > 0) {
+                $urls[] = ['loc' => $category->url, 'priority' => '0.5', 'changefreq' => 'weekly'];
             }
         }
 

@@ -5,8 +5,10 @@ namespace App\Services\Ai;
 use App\Models\Blog;
 use App\Models\BlogCategory;
 use App\Models\SeoKeyword;
+use App\Services\Seo\OpportunityHunter;
 use App\Support\AutomationLog;
 use App\Support\SeoConfig;
+use App\Support\TurkishText;
 use Illuminate\Support\Str;
 
 /**
@@ -40,12 +42,32 @@ class ArticleGenerator
         );
 
         $title = $this->sanitizer->title($payload['title'] ?? $topic['title']);
+        $metaTitle = $payload['meta_title'] ?? null;
+        $slugSource = $payload['slug'] ?? $topic['slug'];
+
+        // Bölge kelimesinde başlık ve adres modele bırakılmaz (canlıda görüldü: "kapaklı
+        // baza montajı" kelimesi "Çerkezköy'de kapaklı (kapılı) baza" diye yazıldı, adres
+        // "cerkezkoy-kapakli-..." oldu). Bölge adı başlıkta yoksa ya da başka bir bölge
+        // adı girdiyse kelimenin kendisi kullanılır; adres her zaman kelimeden üretilir.
+        if ($region = $this->region($topic)) {
+            if (! $this->mentionsOnly($title, $region)) {
+                AutomationLog::info('blog.region_title_fixed', ['keyword' => $topic['primary_keyword'], 'ai_title' => $title]);
+                $title = $this->sanitizer->title(Str::ucfirst((string) $topic['primary_keyword']));
+            }
+
+            if ($metaTitle !== null && ! $this->mentionsOnly((string) $metaTitle, $region)) {
+                $metaTitle = null;
+            }
+
+            $slugSource = TurkishText::slug((string) $topic['primary_keyword']);
+        }
+
         $body = $this->sanitizer->bodyHtml($payload['body_html'] ?? null);
 
         // UZUNLUĞU MODELE BIRAKMA: prompt'ta istenen uzunluk çoğu modelde tutmaz.
         // Kısa gelirse bir kez genişletme turu yapılır (spec §10.1: modele güvenilmez).
         $body = $this->expandIfShort($body, $title, $topic, $minWords, $maxWords);
-        $slug = $this->uniqueSlug($this->sanitizer->slug($payload['slug'] ?? $topic['slug'], $title));
+        $slug = $this->uniqueSlug($this->sanitizer->slug($slugSource, $title));
 
         $blog = Blog::create([
             'blog_category_id' => $category->getKey(),
@@ -54,7 +76,7 @@ class ArticleGenerator
             'excerpt' => $this->sanitizer->metaDescription($payload['meta_description'] ?? null, $title),
             'body_html' => $body,
             'image_alt' => $this->sanitizer->title($payload['image_suggestion'] ?? null, 150) ?: null,
-            'meta_title' => $this->sanitizer->metaTitle($payload['meta_title'] ?? null, $title),
+            'meta_title' => $this->sanitizer->metaTitle($metaTitle, $title),
             'meta_description' => $this->sanitizer->metaDescription($payload['meta_description'] ?? null, $title),
             'primary_keyword' => $topic['primary_keyword'] ?: null,
             'faqs' => $this->sanitizer->faqs($payload['faqs'] ?? []),
@@ -139,6 +161,48 @@ class ArticleGenerator
         return $body;
     }
 
+    /**
+     * Kelimedeki bölge (ilçe/il). Yalnız gerçekten hizmet verilen, erişilebilir bölgeler.
+     *
+     * @param  array<string, mixed>  $topic
+     * @return array{name: string, fold: string, label: string, type: string}|null
+     */
+    private function region(array $topic): ?array
+    {
+        $keyword = trim((string) ($topic['primary_keyword'] ?? ''));
+
+        return $keyword === '' ? null : app(OpportunityHunter::class)->matchRegion($keyword);
+    }
+
+    /**
+     * Metin bu bölgenin adını içeriyor ve BAŞKA bir bölge adı içermiyor mu?
+     *
+     * @param  array{name: string, fold: string}  $region
+     */
+    private function mentionsOnly(string $text, array $region): bool
+    {
+        $hunter = app(OpportunityHunter::class);
+        $found = $hunter->matchRegion($text);
+
+        if ($found === null || $found['fold'] !== $region['fold']) {
+            return false;
+        }
+
+        // matchRegion en uygun TEK bölgeyi döner; ikinci bir ilçe adı da geçiyor mu bak.
+        // İl adı serbest: "Çorlu, Tekirdağ" doğal bir yazımdır.
+        $haystack = ' '.preg_replace('/[^a-z0-9]+/', ' ', TurkishText::fold($text)).' ';
+
+        foreach ($hunter->regions() as $other) {
+            if ($other['type'] !== 'province' && $other['fold'] !== '' && $other['fold'] !== $region['fold']
+                && ! str_contains($region['fold'], $other['fold'])
+                && preg_match('/ '.preg_quote($other['fold'], '/').'[a-z]{0,4} /', $haystack)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private function assignKeyword(Blog $blog): void
     {
         if (blank($blog->primary_keyword)) {
@@ -146,7 +210,7 @@ class ArticleGenerator
         }
 
         $keyword = SeoKeyword::query()
-            ->where('keyword_hash', md5(\App\Support\TurkishText::lower($blog->primary_keyword)))
+            ->where('keyword_hash', md5(TurkishText::lower($blog->primary_keyword)))
             ->first();
 
         if ($keyword && ! $keyword->hasOwner()) {
@@ -199,6 +263,14 @@ class ArticleGenerator
         if (filled($topic['primary_keyword'] ?? null)) {
             $lines[] = 'ANA ANAHTAR KELİME: '.$topic['primary_keyword'];
             $lines[] = 'Bu kelime başlıkta, meta açıklamada ve gövdede doğal biçimde geçsin. Kelimeyi tıka basa tekrarlama.';
+        }
+
+        if ($region = $this->region($topic)) {
+            $lines[] = '';
+            $lines[] = 'BÖLGE: '.$region['label'].'. Kelimedeki "'.$region['name'].'" bir YER ADIDIR.';
+            $lines[] = 'Onu başka anlamda KULLANMA (ör. "kapaklı" = kapılı mobilya, "saray" = konak DEĞİL).';
+            $lines[] = 'Yazı '.$region['name'].' için yazılıyor: başlıkta ve meta başlıkta '.$region['name'].' geçsin,';
+            $lines[] = 'başka bir ilçe veya il adı (Çerkezköy, Çorlu, Kapaklı, Saray...) başlığa GİRMESİN.';
         }
 
         if (! empty($topic['outline'])) {

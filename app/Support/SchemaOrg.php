@@ -144,6 +144,33 @@ class SchemaOrg
     }
 
     /**
+     * İl/ilçe sayfası: o bölgede verilen montaj hizmeti.
+     *
+     * Canlı taramada bölge sayfalarında yalnız breadcrumb ve SSS vardı; sayfanın NE
+     * sunduğu (hizmet + hizmet bölgesi) yapılandırılmış veride hiç yoktu. Sağlayıcı ana
+     * sayfadaki işletme kaydına @id ile bağlanır; puan, fiyat, adres UYDURULMAZ.
+     */
+    public static function areaService(string $areaName, string $url, ?string $description, ?string $provinceName = null): array
+    {
+        $area = ['@type' => $provinceName ? 'City' : 'AdministrativeArea', 'name' => $areaName];
+
+        if ($provinceName) {
+            $area['containedInPlace'] = ['@type' => 'AdministrativeArea', 'name' => $provinceName];
+        }
+
+        return array_filter([
+            '@context' => 'https://schema.org',
+            '@type' => 'Service',
+            'name' => $areaName.' mobilya montajı',
+            'serviceType' => 'Mobilya montajı',
+            'description' => $description ? strip_tags($description) : null,
+            'url' => $url,
+            'provider' => ['@id' => url('/').'#business'],
+            'areaServed' => $area,
+        ]);
+    }
+
+    /**
      * Tamamlanan iş: fotoğraf galerisi olan bir sayfa (ImageGallery).
      *
      * Puan, yorum ya da fiyat BASILMAZ: işin sayfası bunları içermez (spec §10.1).

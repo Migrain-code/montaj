@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\Blog;
 use App\Models\BlogCategory;
 use App\Models\Service;
+use App\Services\InternalLink\RelatedPosts;
 use App\Support\SchemaOrg;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\View\View;
@@ -14,13 +16,14 @@ class BlogController extends Controller
 {
     public function index(): View
     {
+        $posts = Blog::query()->published()->with('category')->orderByDesc('publish_at')->orderByDesc('id')->paginate(9);
+
         return view('blog.index', [
-            'posts' => Blog::query()->published()->with('category')->orderByDesc('publish_at')->orderByDesc('id')->paginate(9),
+            'posts' => $posts,
             'categories' => BlogCategory::query()->active()->ordered()->withCount('publishedPosts')->get(),
             'activeCategory' => null,
-            'metaTitle' => 'Blog | Mobilya Montajı Hakkında Bilgiler',
-            'metaDescription' => 'Mobilya montajı, gardırop kurulumu, taşınma ve IKEA ürünleri hakkında Trakya bölgesinden pratik bilgiler.',
-            'canonical' => route('blog.index'),
+            ...$this->paged($posts, route('blog.index'), 'Blog | Mobilya Montajı Hakkında Bilgiler',
+                'Mobilya montajı, gardırop kurulumu, taşınma ve IKEA ürünleri hakkında Trakya bölgesinden pratik bilgiler ve adım adım montaj rehberleri.'),
             'jsonLd' => [SchemaOrg::breadcrumbs([
                 ['name' => 'Ana Sayfa', 'url' => url('/')],
                 ['name' => 'Blog', 'url' => route('blog.index')],
@@ -38,18 +41,19 @@ class BlogController extends Controller
             ['name' => $category->name, 'url' => $category->url],
         ];
 
+        $posts = $category->posts()->published()->with('category')->orderByDesc('publish_at')->orderByDesc('id')->paginate(9);
+
         return view('blog.index', [
-            'posts' => $category->posts()->published()->with('category')->orderByDesc('publish_at')->paginate(9),
+            'posts' => $posts,
             'categories' => BlogCategory::query()->active()->ordered()->withCount('publishedPosts')->get(),
             'activeCategory' => $category,
-            'metaTitle' => $category->meta_title ?: $category->name.' | Blog',
-            'metaDescription' => $category->meta_description ?: $category->description,
-            'canonical' => $category->url,
+            ...$this->paged($posts, $category->url, $category->meta_title ?: $category->name.' | Blog',
+                $category->meta_description ?: $category->description),
             'jsonLd' => [SchemaOrg::breadcrumbs($breadcrumbs)],
         ]);
     }
 
-    public function show(string $slug): View
+    public function show(string $slug, RelatedPosts $related): View
     {
         $post = Blog::query()->where('slug', $slug)->with('category')->firstOrFail();
 
@@ -82,10 +86,8 @@ class BlogController extends Controller
 
         return view('blog.show', [
             'post' => $post,
-            'related' => Blog::query()->published()
-                ->when($post->blog_category_id, fn ($q) => $q->where('blog_category_id', $post->blog_category_id))
-                ->whereKeyNot($post->getKey())
-                ->orderByDesc('publish_at')->limit(3)->get(),
+            'related' => $related->for($post),
+            'neighbours' => $related->neighbours($post),
             'services' => Service::query()->active()->ordered()->get(),
             'breadcrumbs' => $breadcrumbs,
             'metaTitle' => $post->meta_title ?: $post->title,
@@ -94,6 +96,34 @@ class BlogController extends Controller
             'ogImage' => $post->image_url,
             'jsonLd' => $jsonLd,
         ]);
+    }
+
+    /**
+     * Sayfalı liste için başlık, açıklama ve canonical.
+     *
+     * 2. ve sonraki sayfalar KENDİNE canonical verir: hepsi 1. sayfayı gösterirse Google
+     * o sayfaları kopya sayıp taramayı bırakır ve yalnız oradan link alan eski yazılar
+     * yetim kalır (canlı taramada görüldü). Başlık ve açıklama da sayfa numarasıyla
+     * ayrışır; yoksa altı sayfa aynı başlığı taşır.
+     *
+     * @return array{metaTitle: string, metaDescription: ?string, canonical: string}
+     */
+    private function paged(LengthAwarePaginator $posts, string $url, string $title, ?string $description): array
+    {
+        $page = $posts->currentPage();
+
+        // Son sayfadan ötesi boş liste döner; dizine "ince sayfa" olarak girmesin.
+        abort_if($page > max(1, $posts->lastPage()), 404);
+
+        if ($page <= 1) {
+            return ['metaTitle' => $title, 'metaDescription' => $description, 'canonical' => $url];
+        }
+
+        return [
+            'metaTitle' => $title.' – Sayfa '.$page,
+            'metaDescription' => trim('Sayfa '.$page.'/'.$posts->lastPage().'. '.$description),
+            'canonical' => $url.'?page='.$page,
+        ];
     }
 
     /** RSS: yeni yazıların arama motorları ve okuyucular tarafından hızlı keşfi için. */

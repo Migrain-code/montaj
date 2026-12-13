@@ -48,6 +48,12 @@ class SeoIssue
 
     public const NOT_INDEXED = 'Google tarafından indekslenmemiş';
 
+    public const SLUG_TYPO = 'Adreste (slug) yazım hatası olabilir';
+
+    public const SLUG_NUMBERED = 'Adres sayıyla bitiyor (-2): aynı konuda ikinci içerik olabilir';
+
+    public const REGION_MISMATCH = 'Başlıktaki bölge, adresle veya ana kelimeyle uyuşmuyor';
+
     /** Dashboard'da gruplanan tüm sorunlar. @return array<int, string> */
     public static function all(): array
     {

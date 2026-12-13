@@ -4,6 +4,7 @@ namespace App\Services\Seo;
 
 use App\Models\SeoAnalysis;
 use App\Support\SeoIssue;
+use App\Support\SlugInspector;
 use App\Support\TurkishText;
 
 /**
@@ -23,6 +24,9 @@ class ContentScorer
         $body = $this->scoreContent($content, $issues);
         $technical = $this->scoreTechnical($content, $issues);
         $links = $this->scoreLinks($content, $issues);
+
+        // Puanı değiştirmeyen uyarılar: mevcut skorlar kaymasın, ama sorun panelde görünsün.
+        $this->addressWarnings($content, $issues);
 
         $scores = [
             'meta' => $meta,
@@ -213,6 +217,65 @@ class ContentScorer
         }
 
         return $points;
+    }
+
+    /**
+     * Adres ve bölge tutarlılığı (canlı taramada bulunan hatalar):
+     *   - "corlu-gardiropt-montaji": adreste yazım hatası;
+     *   - "tekirdag-yemek-odasi-montaji-2": aynı başlıkla ikinci yazı;
+     *   - "cerkezkoy-kapakli-baza-montaji-kilavuz" adresli, "Kapaklı Baza" başlıklı yazı:
+     *     adres Çerkezköy, başlık Kapaklı diyor; hangi ilçeyi hedeflediği belirsiz.
+     */
+    private function addressWarnings(ScorableContent $content, array &$issues): void
+    {
+        $slug = (string) $content->slug;
+
+        if (SlugInspector::typos($slug, [$content->title, $content->metaTitle, $content->primaryKeyword]) !== []) {
+            $issues[] = SeoIssue::SLUG_TYPO;
+        }
+
+        if (SlugInspector::isNumbered($slug)) {
+            $issues[] = SeoIssue::SLUG_NUMBERED;
+        }
+
+        // Bölge tutarlılığı yalnız yazılarda anlamlı: ilçe/il sayfasının başlığı zaten bölge adıdır.
+        if ($content->contentType === 'blog' && $this->regionMismatch($content)) {
+            $issues[] = SeoIssue::REGION_MISMATCH;
+        }
+    }
+
+    private function regionMismatch(ScorableContent $content): bool
+    {
+        $hunter = app(OpportunityHunter::class);
+        $title = trim($content->title.' '.$content->metaTitle);
+        $inTitle = $this->districtFolds($hunter, $title);
+
+        // Ana kelimedeki bölge başlıkta yoksa yazı yanlış yeri hedefliyor.
+        $wanted = filled($content->primaryKeyword) ? $hunter->matchRegion((string) $content->primaryKeyword) : null;
+
+        if ($wanted && $wanted['type'] !== 'province') {
+            // Başlıkta yoksa ya da yanına başka bir ilçe eklenmişse ("kapaklı gardırop" kelimesi
+            // → "Çerkezköy'de Kapaklı Gardırop": ilçe adı kapılı anlamında okunmuş).
+            if (! in_array($wanted['fold'], $inTitle, true) || array_diff($inTitle, [$wanted['fold']]) !== []) {
+                return true;
+            }
+        }
+
+        // Adresteki ilçe başlıkta yoksa (ya da başlık başka ilçe diyorsa).
+        $inSlug = $this->districtFolds($hunter, str_replace('-', ' ', (string) $content->slug));
+
+        return $inSlug !== [] && array_diff($inSlug, $inTitle) !== [];
+    }
+
+    /** Metinde geçen ilçe adları (katlanmış; il adları hariç). @return array<int, string> */
+    private function districtFolds(OpportunityHunter $hunter, string $text): array
+    {
+        $haystack = ' '.preg_replace('/[^a-z0-9]+/', ' ', TurkishText::fold($text)).' ';
+
+        return collect($hunter->regions())
+            ->filter(fn ($r) => $r['type'] !== 'province' && $r['fold'] !== ''
+                && preg_match('/ '.preg_quote($r['fold'], '/').'[a-z]{0,5} /', $haystack))
+            ->pluck('fold')->unique()->values()->all();
     }
 
     /**

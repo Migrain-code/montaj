@@ -1,0 +1,240 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Blog;
+use App\Models\BlogCategory;
+use App\Models\Brand;
+use App\Models\District;
+use App\Models\Redirect;
+use App\Models\Service;
+use App\Services\Ai\ArticleGenerator;
+use App\Services\Seo\ContentRegistry;
+use App\Services\Seo\ContentScorer;
+use App\Support\SeoIssue;
+use App\Support\SitemapUrls;
+use App\Support\SlugInspector;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+/**
+ * Canlı site taramasında (dostmontaj.com, 97 adres) bulunan sorunların düzeltmeleri.
+ */
+class SeoAuditFixesTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected bool $seed = true;
+
+    private function blogPost(string $slug, string $title, array $attributes = []): Blog
+    {
+        static $minute = 0;
+        $minute++;
+
+        return Blog::create(array_merge([
+            'blog_category_id' => BlogCategory::query()->value('id'),
+            'title' => $title,
+            'slug' => $slug,
+            'excerpt' => $title.' hakkında kısa özet.',
+            'body_html' => '<p>'.$title.' metni.</p>',
+            'status' => Blog::STATUS_PUBLISHED,
+            'publish_at' => now()->subDays(30)->addMinutes($minute),
+        ], $attributes));
+    }
+
+    // ---------- Blog sayfalaması ----------
+
+    public function test_blog_pages_after_the_first_have_their_own_canonical_and_title(): void
+    {
+        Blog::query()->delete();
+
+        foreach (range(1, 12) as $i) {
+            $this->blogPost('yazi-'.$i, 'Yazı '.$i);
+        }
+
+        $first = $this->get('/blog')->assertOk()->getContent();
+        $this->assertStringContainsString('<link rel="canonical" href="'.route('blog.index').'">', $first);
+
+        $second = $this->get('/blog?page=2')->assertOk()->getContent();
+        $this->assertStringContainsString('<link rel="canonical" href="'.route('blog.index').'?page=2">', $second);
+        $this->assertMatchesRegularExpression('/<title>[^<]*Sayfa 2/u', $second);
+
+        // Son sayfadan ötesi boş liste: dizine girmesin.
+        $this->get('/blog?page=9')->assertNotFound();
+    }
+
+    // ---------- İlgili yazılar ----------
+
+    public function test_related_posts_follow_the_topic_and_no_post_is_left_without_links(): void
+    {
+        Blog::query()->delete();
+
+        $posts = collect([
+            $this->blogPost('corlu-baza-montaji', 'Çorlu Baza Montajı'),
+            $this->blogPost('saray-tv-unitesi-montaji', 'Saray TV Ünitesi Montajı'),
+            $this->blogPost('kapakli-baza-montaji', 'Kapaklı Baza Montajı'),
+            $this->blogPost('mentese-ayari', 'Menteşe Ayarı Nasıl Yapılır'),
+            $this->blogPost('saray-gardirop-montaji', 'Saray Gardırop Montajı'),
+            $this->blogPost('ofis-tasinma-listesi', 'Ofis Taşınma Kontrol Listesi'),
+        ]);
+
+        $html = $this->get('/blog/corlu-baza-montaji')->assertOk()->getContent();
+        $related = substr($html, strpos($html, 'İlgili yazılar'));
+        // Aynı konu (baza) en başta; en yeni yazı değil.
+        $this->assertStringContainsString('/blog/kapakli-baza-montaji', substr($related, 0, 600));
+
+        // Önceki/sonraki zinciri: her yazı en az bir başka yazıdan link alır.
+        $linked = [];
+
+        foreach ($posts as $post) {
+            $page = $this->get('/blog/'.$post->slug)->assertOk()->getContent();
+
+            foreach ($posts as $other) {
+                if ($other->isNot($post) && str_contains($page, 'href="'.$other->url.'"')) {
+                    $linked[$other->slug] = true;
+                }
+            }
+        }
+
+        $this->assertSame($posts->pluck('slug')->sort()->values()->all(), collect(array_keys($linked))->sort()->values()->all());
+    }
+
+    // ---------- Yönlendirmeye giden iç link ----------
+
+    public function test_home_links_a_brand_with_its_own_service_page_directly(): void
+    {
+        $service = Service::query()->active()->firstOrFail();
+        $brand = Brand::query()->create(['name' => 'Deneme Marka', 'slug' => 'deneme-marka', 'service_id' => $service->getKey(), 'is_active' => true]);
+
+        // Ana sayfa şeridi ve her sayfadaki menü: 301 dönen adrese link verilmez.
+        foreach (['/', '/hizmetler', '/blog'] as $page) {
+            $html = $this->get($page)->assertOk()->getContent();
+
+            $this->assertStringNotContainsString('href="'.url('/markalar/'.$brand->slug).'"', $html, $page.' yönlendirmeye link veriyor');
+        }
+
+        $this->assertStringContainsString('href="'.$service->url.'"', $html);
+    }
+
+    // ---------- Site haritası ----------
+
+    public function test_sitemap_lists_blog_categories_that_have_posts(): void
+    {
+        $full = BlogCategory::query()->firstOrFail();
+        $empty = BlogCategory::query()->create(['name' => 'Boş Kategori', 'slug' => 'bos-kategori', 'is_active' => true]);
+        $this->blogPost('kategori-yazisi', 'Kategori Yazısı', ['blog_category_id' => $full->getKey()]);
+
+        $locs = collect(SitemapUrls::all())->pluck('loc');
+
+        $this->assertContains($full->url, $locs);
+        $this->assertNotContains($empty->url, $locs, 'yazısız kategori ince sayfadır');
+    }
+
+    // ---------- Adres değişince 301 ----------
+
+    public function test_changing_a_slug_redirects_the_old_address(): void
+    {
+        $post = $this->blogPost('corlu-gardiropt-montaji', 'Çorlu Gardırop Montajı');
+
+        $post->update(['slug' => 'corlu-gardirop-montaji']);
+
+        $redirect = Redirect::query()->where('source', Redirect::SOURCE_SLUG_CHANGE)->firstOrFail();
+        $this->assertSame('/blog/corlu-gardiropt-montaji', $redirect->from_path);
+        $this->assertSame('/blog/corlu-gardirop-montaji', $redirect->to_path);
+
+        $this->get('/blog/corlu-gardiropt-montaji')->assertRedirect('/blog/corlu-gardirop-montaji')->assertStatus(301);
+        $this->get('/blog/corlu-gardirop-montaji')->assertOk();
+    }
+
+    // ---------- SEO Merkezi: yeni kontroller ----------
+
+    public function test_slug_inspector_finds_typos_seen_on_the_live_site(): void
+    {
+        $this->assertSame(['gardiropt'], SlugInspector::typos('corlu-gardiropt-montaji', ["Çorlu'da Gardırop Montajı"]));
+        $this->assertSame(['uni'], SlugInspector::typos('corlu-tv-uni-montaji', ["Çorlu'da TV Ünitesi Montajı"]));
+        $this->assertSame(['gardrop'], SlugInspector::typos('kapakli-gardrop-montaji', ['Kapaklı Gardırop Montajı']));
+
+        // Ekler, iyelik ve başlıkta olmayan sıradan sözcükler hata değildir.
+        $this->assertSame([], SlugInspector::typos('saray-ikea-gardiroplari-montaji', ["Saray'da IKEA Gardırop Montajı"]));
+        $this->assertSame([], SlugInspector::typos('hizmetler', ['Mobilya Montaj Hizmetlerimiz']));
+        $this->assertSame([], SlugInspector::typos('corlu-mobilya-montaji-icin-gerekli-aletler', ['Mobilya Montajında Kullanılan Aletler']));
+        $this->assertSame([], SlugInspector::typos('kapakli-kitapligi-montaji', ['Kapaklı Kitaplık Montajı']));
+
+        $this->assertTrue(SlugInspector::isNumbered('tekirdag-yemek-odasi-montaji-2'));
+        $this->assertFalse(SlugInspector::isNumbered('ikea-pax-kurulum-suresi'));
+    }
+
+    public function test_scorer_flags_wrong_region_numbered_slug_and_typo(): void
+    {
+        $this->assertTrue(District::query()->where('slug', 'kapakli')->where('is_active', true)->exists());
+
+        $issues = fn (Blog $blog) => app(ContentScorer::class)->score(app(ContentRegistry::class)->forModel($blog))['issues'];
+
+        // "kapaklı baza" kelimesi → "Çerkezköy'de Kapaklı Baza" başlığı: ilçe adı kapılı diye okunmuş.
+        $wrong = $this->blogPost('cerkezkoy-kapakli-baza-montaji', "Çerkezköy'de Kapaklı Baza Montajı", ['primary_keyword' => 'kapaklı baza montajı']);
+        $this->assertContains(SeoIssue::REGION_MISMATCH, $issues($wrong));
+
+        $right = $this->blogPost('kapakli-baza-montaji', "Kapaklı'da Baza Montajı", ['primary_keyword' => 'kapaklı baza montajı']);
+        $this->assertNotContains(SeoIssue::REGION_MISMATCH, $issues($right));
+        $this->assertNotContains(SeoIssue::SLUG_TYPO, $issues($right));
+
+        $numbered = $this->blogPost('tekirdag-yemek-odasi-montaji-2', "Tekirdağ'da Yemek Odası Montajı");
+        $this->assertContains(SeoIssue::SLUG_NUMBERED, $issues($numbered));
+
+        $typo = $this->blogPost('corlu-tv-uni-montaji', "Çorlu'da TV Ünitesi Montajı");
+        $this->assertContains(SeoIssue::SLUG_TYPO, $issues($typo));
+
+        // Puan değişmez: uyarılar mevcut skorları kaydırmasın. Aynı yazı, ana kelimesi
+        // silinince bölge uyarısı kalkar; puan aynı kalmalı.
+        $withWarning = app(ContentScorer::class)->score(app(ContentRegistry::class)->forModel($wrong));
+        $wrong->update(['primary_keyword' => null]);
+        $withoutWarning = app(ContentScorer::class)->score(app(ContentRegistry::class)->forModel($wrong->fresh()));
+        $this->assertNotContains(SeoIssue::REGION_MISMATCH, $withoutWarning['issues']);
+        $this->assertSame($withoutWarning['score'], $withWarning['score']);
+    }
+
+    // ---------- AI yazar: yer adı karışıklığı ----------
+
+    public function test_writer_keeps_the_district_in_title_and_address(): void
+    {
+        config(['seo.ai.api_key' => 'test-key', 'seo.ai.base_url' => 'https://openrouter.ai/api/v1', 'seo.ai.model' => 'test/model']);
+
+        Http::fake(['openrouter.ai/*' => Http::response(['choices' => [['message' => ['content' => json_encode([
+            'title' => "Çerkezköy'de Kapaklı Baza Montajı",
+            'slug' => 'cerkezkoy-kapakli-baza-montaji-kilavuz',
+            'meta_title' => "Çerkezköy'de Kapaklı Baza Montajı",
+            'meta_description' => 'Kapaklı baza montajı rehberi.',
+            'body_html' => '<h2>Bölüm</h2><p>'.str_repeat('metin ', 800).'</p>',
+            'faqs' => [],
+        ], JSON_UNESCAPED_UNICODE)]]]])]);
+
+        $blog = app(ArticleGenerator::class)->generate(BlogCategory::first(), [
+            'title' => 'Kapaklı baza montajı',
+            'slug' => 'kapakli-baza-montaji',
+            'primary_keyword' => 'kapaklı baza montajı',
+            'outline' => [],
+        ]);
+
+        $this->assertSame('kapakli-baza-montaji', $blog->slug, 'adres kelimeden üretilmeli, başka ilçe eklenmemeli');
+        $this->assertStringNotContainsString('Çerkezköy', $blog->title);
+        $this->assertStringNotContainsString('Çerkezköy', $blog->meta_title);
+        $this->assertStringContainsString('Kapaklı', $blog->title);
+
+        // Prompt modele yer adı olduğunu açıkça söyler.
+        Http::assertSent(fn ($request) => str_contains($request->body(), 'YER ADI'));
+    }
+
+    // ---------- Bölge sayfası yapılandırılmış verisi ----------
+
+    public function test_district_page_describes_the_service_and_its_area(): void
+    {
+        $district = District::query()->where('slug', 'kapakli')->with('province')->firstOrFail();
+
+        $html = $this->get($district->url)->assertOk()->getContent();
+
+        $this->assertStringContainsString('"@type":"Service"', $html);
+        $this->assertStringContainsString('"areaServed":{"@type":"City","name":"Kapaklı"', $html);
+        $this->assertStringContainsString('#business"}', $html);
+    }
+}
