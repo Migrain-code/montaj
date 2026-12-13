@@ -26,6 +26,9 @@ use App\Support\Console\InProcess;
  */
 InProcess::command('system:heartbeat')->everyMinute()->withoutOverlapping();
 
+// Bekleyen talep uyarısı ve montajcıya "bugün işin var" hatırlatması (sessiz saatlerde göndermez).
+InProcess::command('quotes:remind')->everyFiveMinutes()->withoutOverlapping();
+
 // Panelden çalıştırılan komutların 30 günden eski kayıtları silinir.
 InProcess::command('model:prune', ['--model' => [CommandRun::class]])->dailyAt('00:30')->withoutOverlapping();
 

@@ -47,6 +47,8 @@ class QuoteRequest extends Model
             'preferred_date' => 'date',
             'kvkk_accepted' => 'boolean',
             'assigned_at' => 'datetime',
+            'pending_reminded_at' => 'datetime',
+            'appointment_reminded_at' => 'datetime',
         ];
     }
 

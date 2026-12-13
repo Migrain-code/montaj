@@ -3,8 +3,12 @@
 namespace App\Models;
 
 use App\Notifications\AdminMessageNotification;
+use App\Notifications\AppointmentReminderNotification;
 use App\Notifications\NewQuoteRequestNotification;
+use App\Notifications\PendingQuoteReminderNotification;
 use App\Notifications\QuoteAssignedNotification;
+use App\Notifications\QuoteCancelledNotification;
+use App\Notifications\QuoteTakenAwayNotification;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Notifications\DatabaseNotification;
 
@@ -18,13 +22,21 @@ class SentNotification extends DatabaseNotification
 {
     public const TYPES = [
         NewQuoteRequestNotification::class => 'Yeni talep',
+        PendingQuoteReminderNotification::class => 'Bekleyen talep',
         QuoteAssignedNotification::class => 'İş atama',
+        QuoteTakenAwayNotification::class => 'İş alındı',
+        QuoteCancelledNotification::class => 'İş iptali',
+        AppointmentReminderNotification::class => 'Randevu',
         AdminMessageNotification::class => 'Elle gönderilen',
     ];
 
     public const TYPE_COLORS = [
         NewQuoteRequestNotification::class => 'warning',
+        PendingQuoteReminderNotification::class => 'danger',
         QuoteAssignedNotification::class => 'info',
+        QuoteTakenAwayNotification::class => 'gray',
+        QuoteCancelledNotification::class => 'danger',
+        AppointmentReminderNotification::class => 'success',
         AdminMessageNotification::class => 'primary',
     ];
 

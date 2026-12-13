@@ -20,6 +20,21 @@ return [
         'subject' => env('VAPID_SUBJECT'),
     ],
 
+    /*
+     * Talep hatırlatmaları (quotes:remind, 5 dakikada bir).
+     * Saatler İstanbul saatidir. Sessiz saatlerde hatırlatma gitmez; sabah gider.
+     */
+    'reminders' => [
+        // "Yeni" durumunda bu kadar dakika bekleyen talep için temsilciye uyarı.
+        'pending_after_minutes' => 30,
+        // Bundan eski talepler için uyarı gönderilmez (ilk kurulumda eski talepler yağmasın).
+        'pending_max_age_hours' => 12,
+        // Montajcıya "bugün işin var" hatırlatmasının en erken saati.
+        'appointment_hour' => 8,
+        'quiet_from' => 21,
+        'quiet_until' => 8,
+    ],
+
     // Bildirim cihaza ulaşamazsa push servisi en fazla bu kadar saniye saklar.
     'ttl' => 6 * 3600,
 
