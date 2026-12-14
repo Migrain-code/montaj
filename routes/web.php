@@ -13,6 +13,7 @@ use App\Http\Controllers\QuoteController;
 use App\Http\Controllers\RegionController;
 use App\Http\Controllers\ServiceController;
 use App\Http\Controllers\SitemapController;
+use App\Http\Controllers\TestimonialController;
 use App\Services\Seo\IndexNow;
 use Illuminate\Support\Facades\Route;
 
@@ -37,6 +38,10 @@ Route::get('/iletisim', [ContactController::class, 'index'])->name('contact');
 Route::get('/teklif-al', [QuoteController::class, 'create'])->name('quote.create');
 Route::post('/teklif-al', [QuoteController::class, 'store'])->middleware('throttle:quote')->name('quote.store');
 Route::get('/teklif-al/tesekkurler', [QuoteController::class, 'thanks'])->name('quote.thanks');
+
+// Müşteri yorumları: siteden gelen yorum onay bekler, panelden onaylanınca yayınlanır.
+Route::get('/yorumlar', [TestimonialController::class, 'index'])->name('testimonials.index');
+Route::post('/yorumlar', [TestimonialController::class, 'store'])->middleware('throttle:review')->name('testimonials.store');
 
 Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');
 

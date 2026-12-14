@@ -10,6 +10,7 @@ use App\Models\Page;
 use App\Models\Project;
 use App\Models\Province;
 use App\Models\Service;
+use App\Models\Testimonial;
 
 /**
  * Dizine açık adreslerin TEK listesi: site haritası, IndexNow bildirimi ve dizin kontrolü
@@ -34,6 +35,11 @@ class SitemapUrls
             ['loc' => route('contact'), 'priority' => '0.7', 'changefreq' => 'monthly'],
             ['loc' => route('quote.create'), 'priority' => '0.7', 'changefreq' => 'monthly'],
         ];
+
+        // Yorum sayfası yalnız yayında yorum varken: boş liste noindex'tir.
+        if (Testimonial::query()->active()->exists()) {
+            $urls[] = ['loc' => route('testimonials.index'), 'priority' => '0.6', 'changefreq' => 'weekly'];
+        }
 
         foreach (Service::query()->active()->ordered()->get() as $service) {
             $urls[] = ['loc' => $service->url, 'lastmod' => $service->updated_at, 'priority' => '0.9', 'changefreq' => 'monthly'];

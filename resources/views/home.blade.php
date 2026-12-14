@@ -238,9 +238,21 @@
                                     </div>
                                 @endif
                             </div>
+                            <div class="d-flex flex-wrap gap-2 mt-4 position-relative">
+                                <a class="btn btn-orange" href="{{ route('testimonials.index') }}#yorum-yaz"><i class="fa-regular fa-pen-to-square"></i>Yorum Yazın</a>
+                                <a class="btn btn-outline-white" href="{{ route('testimonials.index') }}">Tüm Yorumlar</a>
+                            </div>
                         </div>
                     </div>
                 </div>
+            </div>
+        </section>
+    @else
+        <section class="section pb-0">
+            <div class="container text-center">
+                <h2 class="h3 mb-2">Bizimle çalıştınız mı?</h2>
+                <p class="text-muted mb-3">Montaj deneyiminizi yazın; yorumunuz kontrol edildikten sonra yayınlanır.</p>
+                <a class="btn btn-orange" href="{{ route('testimonials.index') }}#yorum-yaz"><i class="fa-regular fa-pen-to-square"></i>Yorum Yazın</a>
             </div>
         </section>
     @endif

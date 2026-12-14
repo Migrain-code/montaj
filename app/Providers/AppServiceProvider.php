@@ -150,6 +150,12 @@ class AppServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('quote', fn (Request $request) => Limit::perMinute(5)->by($request->ip()));
+        // Yorum formu (spam'e karşı): aynı adresten dakikada 3, günde 10 deneme. Hatalı
+        // doldurulan deneme de sayılır; saatlik sınır yanlış yazan gerçek müşteriyi kilitlerdi.
+        RateLimiter::for('review', fn (Request $request) => [
+            Limit::perMinute(3)->by('review-m:'.$request->ip()),
+            Limit::perDay(10)->by('review-d:'.$request->ip()),
+        ]);
 
         // Header / footer / teklif formu için ortak veriler
         // Üç görünüm aynı veriyi kullanır; sorgular üç kez değil, istek başına bir kez çalışır.

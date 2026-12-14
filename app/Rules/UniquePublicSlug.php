@@ -15,7 +15,7 @@ class UniquePublicSlug implements ValidationRule
     public const RESERVED = [
         'admin', 'hizmetler', 'bolgeler', 'galeri', 'iletisim', 'teklif-al', 'hakkimizda', 'sss',
         'sitemap.xml', 'robots.txt', 'storage', 'build', 'images', 'livewire', 'up', 'login', 'logout',
-        'markalar', 'blog', 'admin-files', 'llms.txt', 'islerimiz',
+        'markalar', 'blog', 'admin-files', 'llms.txt', 'islerimiz', 'yorumlar',
     ];
 
     public const TABLES = ['services', 'provinces', 'pages'];
