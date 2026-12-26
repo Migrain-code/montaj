@@ -29,6 +29,10 @@ InProcess::command('system:heartbeat')->everyMinute()->withoutOverlapping();
 // Bekleyen talep uyarısı ve montajcıya "bugün işin var" hatırlatması (sessiz saatlerde göndermez).
 InProcess::command('quotes:remind')->everyFiveMinutes()->withoutOverlapping();
 
+// FTP ile bırakılan iş dosyaları (project-imports/*.json) İşlerimiz'e eklenir. Dosya yoksa
+// yalnız bir klasör listesi okunur; yükleyen sonucu bir dakika içinde done/ ya da failed/ altında görür.
+InProcess::command('projects:import')->everyMinute()->withoutOverlapping();
+
 // Panelden çalıştırılan komutların 30 günden eski kayıtları silinir.
 InProcess::command('model:prune', ['--model' => [CommandRun::class]])->dailyAt('00:30')->withoutOverlapping();
 
